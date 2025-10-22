@@ -52,29 +52,29 @@ class Simulation {
         // FUTURE IMPROVEMENT: Add seasonal changes that affect organism behavior
         
         // Add photosynthetic organisms (like algae/cyanobacteria) with better starting conditions
-        for (let i = 0; i < 15; i++) {
+        for (let i = 0; i < 18; i++) {
             const x = Math.random() * this.environment.width;
             const y = Math.random() * this.environment.height;
             const organism = new Organism(x, y, 'photosynthetic');
-            organism.energy = 180; // Better start for growth
+            organism.energy = 190;
             this.environment.addOrganism(organism);
         }
         
         // Add heterotrophic organisms (consumers)
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < 7; i++) {
             const x = Math.random() * this.environment.width;
             const y = Math.random() * this.environment.height;
             const organism = new Organism(x, y, 'heterotrophic');
-            organism.energy = 180; // Better start for growth
+            organism.energy = 160;
             this.environment.addOrganism(organism);
         }
         
         // NEW: Add decomposer organisms
-        for (let i = 0; i < 8; i++) {
+        for (let i = 0; i < 10; i++) {
             const x = Math.random() * this.environment.width;
             const y = Math.random() * this.environment.height;
             const organism = new Organism(x, y, 'decomposer');
-            organism.energy = 180; // Better start for growth
+            organism.energy = 190;
             this.environment.addOrganism(organism);
         }
         

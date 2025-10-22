@@ -74,14 +74,14 @@ export class Organism {
     createGenome() {
         // IMPROVEMENT: Genetic traits that can be inherited and mutated
         const baseGenome = {
-            metabolicRate: this.type === 'photosynthetic' ? 0.5 : (this.type === 'decomposer' ? 0.7 : 1.0),
-            reproductionThreshold: 180 + Math.random() * 40,
+            metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.5 : 1.2), // Red cells burn energy faster
+            reproductionThreshold: this.type === 'photosynthetic' ? 160 : (this.type === 'decomposer' ? 170 : 240), // Red cells need much more energy to reproduce
             maxSpeed: this.type === 'decomposer' ? 25 : (45 + Math.random() * 10),
-            nutrientEfficiency: 0.8 + Math.random() * 0.4,
+            nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 0.95 : 0.6), // Red cells less efficient
             mutationRate: 0.05,
-            lifespan: 280 + Math.random() * 40,
-            maxCells: this.type === 'decomposer' ? 3 : (5 + Math.floor(Math.random() * 8)), // Increased max cells
-            cellDivisionThreshold: 60 // Lowered further for faster growth
+            lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 250), // Red cells shorter lifespan
+            maxCells: this.type === 'decomposer' ? 3 : (5 + Math.floor(Math.random() * 8)),
+            cellDivisionThreshold: this.type === 'photosynthetic' ? 55 : (this.type === 'decomposer' ? 58 : 70) // Red cells need more energy for cell division
         };
         
         return baseGenome;
@@ -455,14 +455,14 @@ export class Organism {
         // Photosynthesis: 6 CO2 + 6 H2O + light → C6H12O6 + 6 O2
         // Efficiency: ~3-6% of light energy converted (we use 5%)
         
-        const lightEnergy = this.environment.lightIntensity * 10 * dt * tempFactor;
+        const lightEnergy = this.environment.lightIntensity * 12 * dt * tempFactor; // Increased from 10 to 12
         const co2Available = this.environment.getFieldValue(this.environment.co2, this.x, this.y);
         
         // Limited by light or CO2 (Liebig's law of minimum)
-        const maxPhotosynthesis = Math.min(lightEnergy * 0.05, co2Available * 2);
+        const maxPhotosynthesis = Math.min(lightEnergy * 0.06, co2Available * 2); // Increased efficiency from 0.05 to 0.06
         
         if (maxPhotosynthesis > 0) {
-            this.energy += maxPhotosynthesis * this.cells.length;
+            this.energy += maxPhotosynthesis * this.cells.length * 1.3; // Added 1.3x multiplier for photosynthetic organisms
             
             // Consume CO2
             this.environment.modifyFieldValue(
@@ -512,7 +512,7 @@ export class Organism {
         );
         
         if (waste > 0.1) {
-            const decompositionRate = 3.0 * dt * this.cells.length * tempFactor;
+            const decompositionRate = 3.5 * dt * this.cells.length * tempFactor; // Increased from 3.0 to 3.5
             const consumed = Math.min(waste, decompositionRate);
             
             // Consume waste
@@ -530,7 +530,7 @@ export class Organism {
             );
             
             // Gain energy from decomposition
-            this.energy += consumed * 3;
+            this.energy += consumed * 4; // Increased from 3 to 4
         }
         
         // Also consume nutrients like heterotrophs (but less efficiently)
@@ -540,7 +540,7 @@ export class Organism {
         );
         
         if (nutrients > 0.1) {
-            const uptakeRate = 1.0 * dt * this.cells.length;
+            const uptakeRate = 1.3 * dt * this.cells.length; // Increased from 1.0 to 1.3
             const consumed = Math.min(nutrients, uptakeRate);
             
             this.environment.modifyFieldValue(
@@ -549,7 +549,7 @@ export class Organism {
                 -consumed
             );
             
-            this.energy += consumed * 3;
+            this.energy += consumed * 3.5; // Increased from 3 to 3.5
         }
     }
     
@@ -562,7 +562,7 @@ export class Organism {
         );
         
         if (nutrients > 0.1) {
-            const uptakeRate = 2.0 * dt * this.cells.length * this.genome.nutrientEfficiency * tempFactor;
+            const uptakeRate = 1.5 * dt * this.cells.length * this.genome.nutrientEfficiency * tempFactor; // Reduced from 2.0 to 1.5
             const consumed = Math.min(nutrients, uptakeRate);
             
             // Consume nutrients from environment
@@ -572,7 +572,7 @@ export class Organism {
                 -consumed
             );
             
-            this.energy += consumed * 5 * this.genome.nutrientEfficiency;
+            this.energy += consumed * 4 * this.genome.nutrientEfficiency; // Reduced from 5 to 4
             
             // NEW: Create consumption particle effects
             if (this.environment.renderer && consumed > 0.5 && Math.random() < 0.2) {
@@ -601,9 +601,9 @@ export class Organism {
             const dist = Math.hypot(this.huntingTarget.x - this.x, this.huntingTarget.y - this.y);
             if (dist < this.radius + this.huntingTarget.radius) {
                 // Successful hunt
-                const energyGained = this.huntingTarget.energy * 0.7;
+                const energyGained = this.huntingTarget.energy * 0.55; // Reduced from 0.7 to 0.55
                 this.energy += energyGained;
-                this.energyReserves += this.huntingTarget.energyReserves * 0.6;
+                this.energyReserves += this.huntingTarget.energyReserves * 0.45; // Reduced from 0.6 to 0.45
                 
                 // NEW: Create dramatic consumption effect
                 if (this.environment.renderer) {
