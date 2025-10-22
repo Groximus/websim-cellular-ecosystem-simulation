@@ -7,7 +7,7 @@ export class Renderer {
         // Camera
         this.cameraX = environment.width / 2;
         this.cameraY = environment.height / 2;
-        this.zoom = 0.5;
+        this.zoomLevel = 0.5; // Renamed from zoom to zoomLevel
         
         // IMPROVEMENT: Visualization modes
         this.visualizationMode = 'normal'; // 'normal', 'nutrients', 'oxygen', 'energy'
@@ -18,26 +18,26 @@ export class Renderer {
     }
     
     screenToWorld(screenX, screenY) {
-        const worldX = (screenX - this.canvas.width / 2) / this.zoom + this.cameraX;
-        const worldY = (screenY - this.canvas.height / 2) / this.zoom + this.cameraY;
+        const worldX = (screenX - this.canvas.width / 2) / this.zoomLevel + this.cameraX;
+        const worldY = (screenY - this.canvas.height / 2) / this.zoomLevel + this.cameraY;
         return { x: worldX, y: worldY };
     }
     
     worldToScreen(worldX, worldY) {
-        const screenX = (worldX - this.cameraX) * this.zoom + this.canvas.width / 2;
-        const screenY = (worldY - this.cameraY) * this.zoom + this.canvas.height / 2;
+        const screenX = (worldX - this.cameraX) * this.zoomLevel + this.canvas.width / 2;
+        const screenY = (worldY - this.cameraY) * this.zoomLevel + this.canvas.height / 2;
         return { x: screenX, y: screenY };
     }
     
     pan(dx, dy) {
-        this.cameraX -= dx / this.zoom;
-        this.cameraY -= dy / this.zoom;
+        this.cameraX -= dx / this.zoomLevel;
+        this.cameraY -= dy / this.zoomLevel;
         this.clampCamera();
     }
     
     zoom(factor) {
-        this.zoom *= factor;
-        this.zoom = Math.max(0.1, Math.min(3, this.zoom));
+        this.zoomLevel *= factor;
+        this.zoomLevel = Math.max(0.1, Math.min(3, this.zoomLevel));
     }
     
     clampCamera() {
@@ -49,7 +49,7 @@ export class Renderer {
     resetView() {
         this.cameraX = this.environment.width / 2;
         this.cameraY = this.environment.height / 2;
-        this.zoom = 0.5;
+        this.zoomLevel = 0.5;
     }
     
     render() {
@@ -64,7 +64,7 @@ export class Renderer {
         
         // Apply camera transform
         ctx.translate(this.canvas.width / 2, this.canvas.height / 2);
-        ctx.scale(this.zoom, this.zoom);
+        ctx.scale(this.zoomLevel, this.zoomLevel);
         ctx.translate(-this.cameraX, -this.cameraY);
         
         // Render based on visualization mode
@@ -171,10 +171,10 @@ export class Renderer {
         }
         
         // Camera viewport
-        const viewWidth = (this.canvas.width / this.zoom) * scaleX;
-        const viewHeight = (this.canvas.height / this.zoom) * scaleY;
-        const viewX = x + (this.cameraX - this.canvas.width / (2 * this.zoom)) * scaleX;
-        const viewY = y + (this.cameraY - this.canvas.height / (2 * this.zoom)) * scaleY;
+        const viewWidth = (this.canvas.width / this.zoomLevel) * scaleX;
+        const viewHeight = (this.canvas.height / this.zoomLevel) * scaleY;
+        const viewX = x + (this.cameraX - this.canvas.width / (2 * this.zoomLevel)) * scaleX;
+        const viewY = y + (this.cameraY - this.canvas.height / (2 * this.zoomLevel)) * scaleY;
         
         ctx.strokeStyle = 'rgba(255, 255, 0, 0.8)';
         ctx.lineWidth = 1;
@@ -231,7 +231,7 @@ export class Renderer {
         // NEW: Draw cell connections in multicellular organisms
         if (organism.cells.length > 1) {
             ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
-            ctx.lineWidth = 1.5 / this.zoom;
+            ctx.lineWidth = 1.5 / this.zoomLevel;
             
             for (let i = 0; i < organism.cells.length; i++) {
                 const cell1 = organism.cells[i];
@@ -291,7 +291,7 @@ export class Renderer {
             const healthRatio = cell.membraneIntegrity;
             const electricalActivity = (cell.membranePotential + 70) / 70; // 0-1 scale
             ctx.strokeStyle = `rgba(${255 * (1 - electricalActivity)}, ${255 * healthRatio}, ${255 * electricalActivity}, ${0.3 + healthRatio * 0.4})`;
-            ctx.lineWidth = 1.5 / this.zoom;
+            ctx.lineWidth = 1.5 / this.zoomLevel;
             ctx.stroke();
             
             // Nucleus (simplified)
@@ -301,7 +301,7 @@ export class Renderer {
             ctx.fill();
             
             // NEW: Show cell cycle phase with colored ring
-            if (this.zoom > 0.6 && cell.cyclePhase !== 'G1') {
+            if (this.zoomLevel > 0.6 && cell.cyclePhase !== 'G1') {
                 const phaseColors = {
                     'S': 'rgba(100, 150, 255, 0.6)',
                     'G2': 'rgba(150, 100, 255, 0.6)',
@@ -309,14 +309,14 @@ export class Renderer {
                 };
                 
                 ctx.strokeStyle = phaseColors[cell.cyclePhase] || 'rgba(255, 255, 255, 0.6)';
-                ctx.lineWidth = 2 / this.zoom;
+                ctx.lineWidth = 2 / this.zoomLevel;
                 ctx.beginPath();
                 ctx.arc(x, y, cell.radius * 1.2, 0, Math.PI * 2 * cell.cycleProgress);
                 ctx.stroke();
             }
             
             // NEW: Show ROS level as red glow when high
-            if (cell.rosLevel > 10 && this.zoom > 0.5) {
+            if (cell.rosLevel > 10 && this.zoomLevel > 0.5) {
                 ctx.globalAlpha = Math.min(0.4, cell.rosLevel / 50);
                 ctx.beginPath();
                 ctx.arc(x, y, cell.radius * 1.5, 0, Math.PI * 2);
@@ -327,9 +327,9 @@ export class Renderer {
         }
         
         // Energy indicator
-        if (this.zoom > 0.5) {
+        if (this.zoomLevel > 0.5) {
             ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
-            ctx.font = `${12 / this.zoom}px monospace`;
+            ctx.font = `${12 / this.zoomLevel}px monospace`;
             ctx.textAlign = 'center';
             ctx.fillText(
                 Math.floor(organism.energy),
@@ -346,7 +346,7 @@ export class Renderer {
         ctx.beginPath();
         ctx.arc(organism.x, organism.y, organism.radius + 5, 0, Math.PI * 2);
         ctx.strokeStyle = 'rgba(255, 255, 0, 0.8)';
-        ctx.lineWidth = 2 / this.zoom;
+        ctx.lineWidth = 2 / this.zoomLevel;
         ctx.stroke();
         
         // Info box
