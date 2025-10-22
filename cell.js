@@ -56,6 +56,28 @@ export class Cell {
         // NEW: Apoptosis markers
         this.apoptoticSignals = 0; // When high enough, triggers apoptosis
         this.isApoptotic = false;
+        
+        // NEW: Cell-cell interaction properties
+        this.adhesionStrength = 0.8; // How well this cell sticks to others (cadherins)
+        this.gapJunctions = []; // Connections to neighboring cells for direct communication
+        this.signalingMolecules = 0; // Growth factors, cytokines released
+        this.receptors = {
+            growthFactors: 1.0, // Sensitivity to growth signals
+            stressSignals: 1.0, // Sensitivity to danger signals
+            quorum: 1.0 // Sensitivity to population density signals
+        };
+        this.contactInhibited = false; // Cell stops dividing when crowded
+        
+        // FUTURE IMPROVEMENT: Notch-Delta signaling for cell fate determination
+        // FUTURE IMPROVEMENT: Wnt signaling pathway for development
+        // FUTURE IMPROVEMENT: TGF-beta signaling for growth regulation
+        // FUTURE IMPROVEMENT: Cytokine signaling for immune response
+        // FUTURE IMPROVEMENT: Neurotransmitter signaling for specialized cells
+        // FUTURE IMPROVEMENT: Hormone receptors for endocrine signaling
+        // FUTURE IMPROVEMENT: Integrin-ECM interactions
+        // FUTURE IMPROVEMENT: Selectin-based cell rolling and adhesion
+        // FUTURE IMPROVEMENT: Chemokine gradients for cell migration
+        // FUTURE IMPROVEMENT: Exosome-mediated communication
     }
     
     createOrganelles(type) {
@@ -72,7 +94,7 @@ export class Cell {
         return organelles;
     }
     
-    update(dt, environment, orgX, orgY) {
+    update(dt, environment, orgX, orgY, organism) {
         if (this.isApoptotic) {
             this.executeApoptosis(dt);
             return;
@@ -81,6 +103,9 @@ export class Cell {
         // Absolute position in world
         const worldX = orgX + this.relX;
         const worldY = orgY + this.relY;
+        
+        // NEW: Cell-cell interactions
+        this.cellCellInteractions(dt, organism);
         
         // NEW: Ion pump activity (Na+/K+ ATPase)
         this.maintainIonGradients(dt);
@@ -105,6 +130,196 @@ export class Cell {
         
         // NEW: Check for apoptosis triggers
         this.checkApoptosis();
+    }
+    
+    // NEW: Handle cell-to-cell interactions
+    cellCellInteractions(dt, organism) {
+        if (!organism) return;
+        
+        // 1. Gap Junction Communication (direct cytoplasmic bridges)
+        // FUTURE IMPROVEMENT: Connexin protein regulation
+        // FUTURE IMPROVEMENT: Selective permeability based on molecule size
+        // FUTURE IMPROVEMENT: Voltage-gated gap junctions
+        this.gapJunctionCommunication(dt, organism);
+        
+        // 2. Paracrine Signaling (secreted molecules affect nearby cells)
+        // FUTURE IMPROVEMENT: Multiple signaling molecule types
+        // FUTURE IMPROVEMENT: Receptor downregulation with overstimulation
+        // FUTURE IMPROVEMENT: Signal amplification cascades (MAPK, etc.)
+        this.paracrineSignaling(dt, organism);
+        
+        // 3. Contact Inhibition (cells stop dividing when crowded)
+        // FUTURE IMPROVEMENT: Hippo pathway for organ size control
+        // FUTURE IMPROVEMENT: Density-dependent growth regulation
+        this.checkContactInhibition(organism);
+        
+        // 4. Cell Adhesion (mechanical connections between cells)
+        // FUTURE IMPROVEMENT: E-cadherin, N-cadherin switching in development
+        // FUTURE IMPROVEMENT: Focal adhesion kinase (FAK) signaling
+        // FUTURE IMPROVEMENT: Mechanotransduction from cell tension
+        this.maintainAdhesion(dt, organism);
+        
+        // FUTURE IMPROVEMENT: Immune cell recognition (MHC presentation)
+        // FUTURE IMPROVEMENT: Syncytium formation (cell fusion)
+        // FUTURE IMPROVEMENT: Plasmodesmata in plant-like cells
+        // FUTURE IMPROVEMENT: Bacterial quorum sensing with autoinducers
+    }
+    
+    // Gap junctions allow direct sharing of small molecules (ATP, ions, cAMP)
+    gapJunctionCommunication(dt, organism) {
+        // Find neighboring cells (within close proximity)
+        const maxDistance = this.radius * 2.5;
+        
+        for (const otherCell of organism.cells) {
+            if (otherCell === this) continue;
+            
+            const dx = otherCell.relX - this.relX;
+            const dy = otherCell.relY - this.relY;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            
+            if (dist < maxDistance && !otherCell.isApoptotic) {
+                // Share ATP through gap junctions
+                // Rate depends on concentration gradient and gap junction permeability
+                const atpGradient = this.atp - otherCell.atp;
+                const gapJunctionPermeability = 0.1; // Fraction that can pass per second
+                const flux = atpGradient * gapJunctionPermeability * dt;
+                
+                this.atp -= flux;
+                otherCell.atp += flux;
+                
+                // Share ions (helps coordinate electrical activity)
+                const naGradient = this.intracellularNa - otherCell.intracellularNa;
+                const ionFlux = naGradient * 0.05 * dt;
+                this.intracellularNa -= ionFlux;
+                otherCell.intracellularNa += ionFlux;
+                
+                // FUTURE IMPROVEMENT: Share cAMP for coordinated signaling
+                // FUTURE IMPROVEMENT: Share Ca2+ for synchronized activity
+                // FUTURE IMPROVEMENT: Share IP3 for calcium wave propagation
+            }
+        }
+    }
+    
+    // Cells release signaling molecules that affect nearby cells
+    paracrineSignaling(dt, organism) {
+        // Release signaling molecules based on cell state
+        if (this.atp > 80 && !this.isApoptotic) {
+            // Healthy cells release growth factors
+            this.signalingMolecules += 2 * dt;
+        } else if (this.isApoptotic || this.oxidativeDamage > 40) {
+            // Stressed/dying cells release danger signals
+            this.signalingMolecules += 5 * dt; // Strong signal
+        }
+        
+        // Signaling molecules diffuse and degrade
+        this.signalingMolecules *= Math.pow(0.9, dt);
+        
+        // Receive signals from nearby cells
+        const maxDistance = this.radius * 5;
+        let totalGrowthSignal = 0;
+        let totalStressSignal = 0;
+        let neighborCount = 0;
+        
+        for (const otherCell of organism.cells) {
+            if (otherCell === this) continue;
+            
+            const dx = otherCell.relX - this.relX;
+            const dy = otherCell.relY - this.relY;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            
+            if (dist < maxDistance) {
+                neighborCount++;
+                // Distance-dependent signal strength
+                const signalStrength = otherCell.signalingMolecules / (1 + dist / this.radius);
+                
+                if (otherCell.isApoptotic || otherCell.oxidativeDamage > 40) {
+                    totalStressSignal += signalStrength * this.receptors.stressSignals;
+                } else {
+                    totalGrowthSignal += signalStrength * this.receptors.growthFactors;
+                }
+            }
+        }
+        
+        // Growth signals promote cell cycle and ATP production
+        if (totalGrowthSignal > 1) {
+            this.cyclinsLevel += totalGrowthSignal * 0.01 * dt;
+            this.atp += totalGrowthSignal * 0.5 * dt;
+        }
+        
+        // Stress signals trigger defensive responses
+        if (totalStressSignal > 2) {
+            this.antioxidants += totalStressSignal * 0.2 * dt; // Boost antioxidants
+            this.apoptoticSignals += totalStressSignal * 0.5; // Consider apoptosis if neighbors dying
+        }
+        
+        // Quorum sensing - high density triggers different behaviors
+        // FUTURE IMPROVEMENT: Biofilm formation at high density
+        // FUTURE IMPROVEMENT: Coordinated gene expression changes
+        // FUTURE IMPROVEMENT: Differentiation signals based on position
+        if (neighborCount > organism.genome.maxCells * 0.7) {
+            this.contactInhibited = true;
+            // High density: reduce growth signals
+            this.receptors.growthFactors *= 0.95;
+        } else {
+            this.contactInhibited = false;
+            // Low density: restore sensitivity
+            if (this.receptors.growthFactors < 1.0) {
+                this.receptors.growthFactors += 0.01 * dt;
+            }
+        }
+    }
+    
+    // Contact inhibition prevents overcrowding
+    checkContactInhibition(organism) {
+        // Count how many cells are in direct contact
+        let contactCount = 0;
+        const contactDistance = this.radius * 2.2;
+        
+        for (const otherCell of organism.cells) {
+            if (otherCell === this) continue;
+            
+            const dx = otherCell.relX - this.relX;
+            const dy = otherCell.relY - this.relY;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            
+            if (dist < contactDistance) {
+                contactCount++;
+            }
+        }
+        
+        // Strong contact inhibition if surrounded
+        // FUTURE IMPROVEMENT: Loss of contact inhibition in cancer-like cells
+        // FUTURE IMPROVEMENT: Anoikis (detachment-induced apoptosis)
+        if (contactCount >= 4) {
+            this.contactInhibited = true;
+            this.cyclinsLevel *= 0.9; // Reduce cell cycle progression
+        } else {
+            this.contactInhibited = false;
+        }
+    }
+    
+    // Maintain adhesion between cells
+    maintainAdhesion(dt, organism) {
+        // Cell adhesion costs energy (maintaining adhesion molecules)
+        // FUTURE IMPROVEMENT: Cadherin-catenin complex dynamics
+        // FUTURE IMPROVEMENT: Adherens junctions vs tight junctions vs desmosomes
+        // FUTURE IMPROVEMENT: Dynamic adhesion during migration
+        
+        if (organism.cells.length > 1) {
+            const adhesionCost = 0.5 * dt * organism.cells.length;
+            this.atp -= adhesionCost;
+            
+            // Adhesion degrades if ATP is low
+            if (this.atp < 20) {
+                this.adhesionStrength -= 0.01 * dt;
+            } else if (this.adhesionStrength < 0.8) {
+                // Restore adhesion with ATP
+                this.adhesionStrength += 0.02 * dt;
+                this.atp -= 0.2 * dt;
+            }
+            
+            this.adhesionStrength = Math.max(0, Math.min(1, this.adhesionStrength));
+        }
     }
     
     // NEW: Maintain membrane potential through ion pumps
@@ -271,6 +486,12 @@ export class Cell {
         
         if (this.atp < 20) { // Lowered from 30
             // Cell cycle arrest at low energy
+            return;
+        }
+        
+        // NEW: Contact inhibition blocks cell cycle
+        if (this.contactInhibited && this.cyclePhase === 'G1') {
+            this.cycleProgress = 0;
             return;
         }
         

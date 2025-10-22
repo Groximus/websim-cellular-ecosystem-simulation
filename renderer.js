@@ -233,6 +233,10 @@ export class Renderer {
             ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
             ctx.lineWidth = 1.5 / this.zoomLevel;
             
+            // FUTURE IMPROVEMENT: Color connections by adhesion strength
+            // FUTURE IMPROVEMENT: Animate gap junction activity
+            // FUTURE IMPROVEMENT: Show ECM between cells
+            
             for (let i = 0; i < organism.cells.length; i++) {
                 const cell1 = organism.cells[i];
                 const x1 = organism.x + cell1.relX;
@@ -245,6 +249,11 @@ export class Renderer {
                     
                     const dist = Math.hypot(x2 - x1, y2 - y1);
                     if (dist < (cell1.radius + cell2.radius) * 2) {
+                        // NEW: Line thickness shows adhesion strength
+                        const adhesion = Math.min(cell1.adhesionStrength, cell2.adhesionStrength);
+                        ctx.lineWidth = (1 + adhesion) / this.zoomLevel;
+                        ctx.globalAlpha = 0.1 + adhesion * 0.3;
+                        
                         ctx.beginPath();
                         ctx.moveTo(x1, y1);
                         ctx.lineTo(x2, y2);
@@ -252,6 +261,7 @@ export class Renderer {
                     }
                 }
             }
+            ctx.globalAlpha = 1.0;
         }
         
         // Render cells

@@ -126,13 +126,13 @@ export class Organism {
         this.age += dt;
         this.timeSinceLastDivision += dt;
         
-        // Update all cells
+        // Update all cells (pass organism reference for cell-cell interactions)
         for (const cell of this.cells) {
-            cell.update(dt, this.environment, this.x, this.y);
+            cell.update(dt, this.environment, this.x, this.y, this);
         }
         
-        // NEW: Remove apoptotic cells
-        this.removeApoptoticCells();
+        // NEW: Handle cell-cell mechanical interactions
+        this.handleCellularMechanics(dt);
         
         // Biological processes
         this.metabolize(dt);
@@ -143,6 +143,102 @@ export class Organism {
         
         // IMPROVEMENT: Cell differentiation in multicellular organisms
         // IMPROVEMENT: Immune response to pathogens
+    }
+    
+    // NEW: Handle mechanical interactions between cells in multicellular organisms
+    handleCellularMechanics(dt) {
+        if (this.cells.length < 2) return;
+        
+        // FUTURE IMPROVEMENT: Viscoelastic cell models
+        // FUTURE IMPROVEMENT: Cell cortical tension
+        // FUTURE IMPROVEMENT: Actomyosin contractility
+        // FUTURE IMPROVEMENT: Extracellular matrix (ECM) production and remodeling
+        // FUTURE IMPROVEMENT: Cell migration and collective cell movement
+        // FUTURE IMPROVEMENT: Epithelial-mesenchymal transition (EMT)
+        
+        // Apply spring-like forces between adjacent cells (cell adhesion)
+        for (let i = 0; i < this.cells.length; i++) {
+            const cell1 = this.cells[i];
+            
+            for (let j = i + 1; j < this.cells.length; j++) {
+                const cell2 = this.cells[j];
+                
+                const dx = cell2.relX - cell1.relX;
+                const dy = cell2.relY - cell1.relY;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                
+                // Ideal distance based on adhesion
+                const idealDist = (cell1.radius + cell2.radius) * 1.1;
+                
+                // Spring force (Hooke's law)
+                // FUTURE IMPROVEMENT: Non-linear elasticity (real cells don't follow Hooke's law perfectly)
+                const displacement = dist - idealDist;
+                const springConstant = 0.5 * Math.min(cell1.adhesionStrength, cell2.adhesionStrength);
+                const force = springConstant * displacement;
+                
+                // Apply force
+                if (dist > 0.01) { // Avoid division by zero
+                    const fx = (dx / dist) * force;
+                    const fy = (dy / dist) * force;
+                    
+                    // Move cells closer or apart
+                    const damping = 0.1 * dt;
+                    cell1.relX += fx * damping;
+                    cell1.relY += fy * damping;
+                    cell2.relX -= fx * damping;
+                    cell2.relY -= fy * damping;
+                }
+                
+                // Cells separate if adhesion is too weak
+                // FUTURE IMPROVEMENT: Anoikis when cells detach
+                if (cell1.adhesionStrength < 0.3 || cell2.adhesionStrength < 0.3) {
+                    // Weak adhesion - cells drift apart
+                    if (dist < idealDist * 3) {
+                        const separationForce = 0.5 * dt;
+                        cell1.relX -= (dx / dist) * separationForce;
+                        cell1.relY -= (dy / dist) * separationForce;
+                        cell2.relX += (dx / dist) * separationForce;
+                        cell2.relY += (dy / dist) * separationForce;
+                    }
+                }
+            }
+        }
+        
+        // Check if cells have drifted too far (organism fragmentation)
+        // FUTURE IMPROVEMENT: Allow controlled fragmentation (asexual reproduction strategy)
+        this.checkOrganismIntegrity();
+    }
+    
+    // NEW: Check if multicellular organism is falling apart
+    checkOrganismIntegrity() {
+        if (this.cells.length < 2) return;
+        
+        // Find cells that are too far from center of mass
+        let centerX = 0, centerY = 0;
+        for (const cell of this.cells) {
+            centerX += cell.relX;
+            centerY += cell.relY;
+        }
+        centerX /= this.cells.length;
+        centerY /= this.cells.length;
+        
+        // Maximum distance before cell is considered detached
+        const maxDistance = this.radius * 3;
+        
+        for (let i = this.cells.length - 1; i >= 0; i--) {
+            const cell = this.cells[i];
+            const dx = cell.relX - centerX;
+            const dy = cell.relY - centerY;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            
+            if (dist > maxDistance && cell.adhesionStrength < 0.4) {
+                // Cell has detached - trigger apoptosis
+                // FUTURE IMPROVEMENT: Detached cell could become new organism
+                // FUTURE IMPROVEMENT: Anoikis (detachment-induced cell death)
+                cell.apoptoticSignals += 50;
+                cell.isApoptotic = true;
+            }
+        }
     }
     
     // NEW: Remove cells that have completed apoptosis

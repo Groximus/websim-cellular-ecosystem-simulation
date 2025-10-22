@@ -28,6 +28,13 @@ export class Environment {
         this.waste = this.createField(); // Metabolic waste products
         this.pH = this.createField(); // NEW: pH gradient (7.0 = neutral)
         
+        // NEW: Signaling molecule field for cell communication
+        // FUTURE IMPROVEMENT: Multiple signal types (growth factors, cytokines, chemokines)
+        // FUTURE IMPROVEMENT: Signal degradation by proteases
+        // FUTURE IMPROVEMENT: Signal binding to ECM for localized effects
+        // FUTURE IMPROVEMENT: Morphogen gradients for pattern formation
+        this.signalingMolecules = this.createField();
+        
         this.initializeChemicals();
     }
     
@@ -72,6 +79,9 @@ export class Environment {
         
         // NEW: pH - slightly alkaline (7.2-7.4 for most biological fluids)
         this.fillField(this.pH, 7.3);
+        
+        // NEW: Signaling molecules - initially zero
+        this.fillField(this.signalingMolecules, 0);
     }
     
     fillField(field, value) {
@@ -222,6 +232,23 @@ export class Environment {
         this.diffuseField(this.co2, diffusionRate * 1.8);
         this.diffuseField(this.waste, diffusionRate * 0.3);
         this.diffuseField(this.pH, diffusionRate * 0.2); // NEW: pH diffusion
+        
+        // NEW: Signaling molecules diffuse and degrade
+        // FUTURE IMPROVEMENT: Different diffusion rates for different molecule sizes
+        // FUTURE IMPROVEMENT: ECM binding affects diffusion
+        this.diffuseField(this.signalingMolecules, diffusionRate * 1.5); // Fast diffusion
+        this.degradeSignals(dt);
+    }
+    
+    // NEW: Signaling molecules naturally degrade
+    degradeSignals(dt) {
+        // FUTURE IMPROVEMENT: Enzyme-mediated degradation
+        // FUTURE IMPROVEMENT: Protease activity regulation
+        const degradationRate = 0.05 * dt;
+        
+        for (let i = 0; i < this.signalingMolecules.data.length; i++) {
+            this.signalingMolecules.data[i] *= (1 - degradationRate);
+        }
     }
     
     diffuseField(field, rate) {
