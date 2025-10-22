@@ -224,7 +224,7 @@ export class UI {
         const height = canvas.height;
         
         // Clear
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
         ctx.fillRect(0, 0, width, height);
         
         // Find max value for scaling
@@ -232,11 +232,13 @@ export class UI {
             ...history.photosynthetic,
             ...history.heterotrophic,
             ...history.decomposer,
+            ...history.multicellular,
             10 // Minimum scale
         );
         
-        const padding = 20;
-        const graphWidth = width - padding * 2;
+        const padding = 25;
+        const legendWidth = 80;
+        const graphWidth = width - padding * 2 - legendWidth;
         const graphHeight = height - padding * 2;
         
         // Draw grid
@@ -246,12 +248,19 @@ export class UI {
             const y = padding + (i / 4) * graphHeight;
             ctx.beginPath();
             ctx.moveTo(padding, y);
-            ctx.lineTo(width - padding, y);
+            ctx.lineTo(width - padding - legendWidth, y);
             ctx.stroke();
+            
+            // Y-axis labels
+            const value = Math.floor(maxPop * (1 - i / 4));
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+            ctx.font = '9px Space Mono, monospace';
+            ctx.textAlign = 'right';
+            ctx.fillText(value.toString(), padding - 3, y + 3);
         }
         
         // Draw lines
-        const drawLine = (data, color) => {
+        const drawLine = (data, color, label) => {
             if (data.length < 2) return;
             
             ctx.strokeStyle = color;
@@ -272,16 +281,42 @@ export class UI {
             ctx.stroke();
         };
         
-        drawLine(history.photosynthetic, 'rgba(0, 255, 100, 0.8)');
-        drawLine(history.heterotrophic, 'rgba(255, 100, 100, 0.8)');
-        drawLine(history.decomposer, 'rgba(150, 120, 60, 0.8)');
-        drawLine(history.multicellular, 'rgba(100, 150, 255, 0.8)');
+        drawLine(history.photosynthetic, 'rgba(0, 255, 100, 0.9)', 'Photo');
+        drawLine(history.heterotrophic, 'rgba(255, 100, 100, 0.9)', 'Hetero');
+        drawLine(history.decomposer, 'rgba(150, 120, 60, 0.9)', 'Decomp');
+        drawLine(history.multicellular, 'rgba(100, 150, 255, 0.9)', 'Multi');
         
-        // Draw axis labels
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+        // Draw legend
+        const legendX = width - legendWidth + 5;
+        const legendY = padding + 5;
+        const lineHeight = 16;
+        
+        const legends = [
+            { color: 'rgba(0, 255, 100, 0.9)', label: 'Photo', value: history.photosynthetic[history.photosynthetic.length - 1] || 0 },
+            { color: 'rgba(255, 100, 100, 0.9)', label: 'Hetero', value: history.heterotrophic[history.heterotrophic.length - 1] || 0 },
+            { color: 'rgba(150, 120, 60, 0.9)', label: 'Decomp', value: history.decomposer[history.decomposer.length - 1] || 0 },
+            { color: 'rgba(100, 150, 255, 0.9)', label: 'Multi', value: history.multicellular[history.multicellular.length - 1] || 0 }
+        ];
+        
         ctx.font = '10px Space Mono, monospace';
-        ctx.textAlign = 'right';
-        ctx.fillText(Math.floor(maxPop), padding - 5, padding + 5);
-        ctx.fillText('0', padding - 5, height - padding + 5);
+        ctx.textAlign = 'left';
+        
+        legends.forEach((leg, i) => {
+            const y = legendY + i * lineHeight;
+            
+            // Color indicator
+            ctx.fillStyle = leg.color;
+            ctx.fillRect(legendX, y - 6, 10, 10);
+            
+            // Label and value
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.fillText(`${leg.label}:${leg.value}`, legendX + 13, y + 2);
+        });
+        
+        // Title
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.font = '11px Space Mono, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('Population Over Time', width / 2, 12);
     }
 }

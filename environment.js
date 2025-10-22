@@ -31,8 +31,9 @@ export class Environment {
         
         this.initializeChemicals();
         
-        // NEW: Periodically add toxin zones
+        // NEW: Periodically add toxin zones and nutrient hotspots
         this.toxinSpawnTimer = 0;
+        this.nutrientHotspotTimer = 0;
         
         // Event logging system
         this.events = [];
@@ -239,6 +240,7 @@ export class Environment {
     update(dt) {
         this.simulationTime += dt;
         this.toxinSpawnTimer += dt;
+        this.nutrientHotspotTimer += dt;
         this.historyUpdateInterval += dt;
         
         // Update all organisms
@@ -261,9 +263,15 @@ export class Environment {
         this.regulatepH(dt);
         
         // NEW: Spawn toxin zones occasionally
-        if (this.toxinSpawnTimer > 30) {
+        if (this.toxinSpawnTimer > 40) {
             this.spawnToxinZone();
             this.toxinSpawnTimer = 0;
+        }
+        
+        // NEW: Spawn nutrient hotspots to create dynamic environments
+        if (this.nutrientHotspotTimer > 25) {
+            this.spawnNutrientHotspot();
+            this.nutrientHotspotTimer = 0;
         }
         
         // NEW: Toxins degrade over time
@@ -308,6 +316,33 @@ export class Environment {
         }
         
         this.logEvent('stress', 'Toxin zone appeared in environment');
+    }
+    
+    // NEW: Spawn nutrient hotspots as food sources
+    spawnNutrientHotspot() {
+        const x = Math.random() * this.width;
+        const y = Math.random() * this.height;
+        const radius = 80 + Math.random() * 80;
+        const intensity = 15 + Math.random() * 10;
+        
+        // Create nutrient-rich zone
+        for (let angle = 0; angle < Math.PI * 2; angle += 0.3) {
+            for (let r = 0; r < radius; r += 15) {
+                const nx = x + Math.cos(angle) * r;
+                const ny = y + Math.sin(angle) * r;
+                const concentration = intensity * (1 - r / radius);
+                this.modifyFieldValue(this.nutrients, nx, ny, concentration);
+            }
+        }
+        
+        // Add some oxygen too (from decomposition)
+        for (let angle = 0; angle < Math.PI * 2; angle += 0.5) {
+            for (let r = 0; r < radius * 0.6; r += 20) {
+                const ox = x + Math.cos(angle) * r;
+                const oy = y + Math.sin(angle) * r;
+                this.modifyFieldValue(this.oxygen, ox, oy, 0.3);
+            }
+        }
     }
     
     // NEW: Toxins naturally degrade

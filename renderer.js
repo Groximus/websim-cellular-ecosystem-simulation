@@ -1230,31 +1230,62 @@ export class Renderer {
                 maxDist = Math.max(maxDist, dist);
             }
             
-            // Pulsing selection indicator
+            // Pulsing selection indicator with health-based color
             const pulseScale = 1 + Math.sin(Date.now() / 200) * 0.05;
             const selectionRadius = maxDist * 1.15 * pulseScale;
             
+            // Color based on organism health
+            const healthRatio = organism.energy / organism.reproductionThreshold;
+            const red = 255;
+            const green = 255 * Math.min(1, healthRatio);
+            const blue = 100;
+            
             ctx.beginPath();
             ctx.arc(organism.x, organism.y, selectionRadius, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(255, 255, 100, 0.8)';
+            ctx.strokeStyle = `rgba(${red}, ${green}, ${blue}, 0.9)`;
             ctx.lineWidth = 3 / this.zoomLevel;
             ctx.stroke();
             
             // Inner glow
-            ctx.globalAlpha = 0.2;
+            ctx.globalAlpha = 0.25;
             ctx.beginPath();
             ctx.arc(organism.x, organism.y, selectionRadius, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(255, 255, 100, 1)';
+            ctx.strokeStyle = `rgba(${red}, ${green}, ${blue}, 1)`;
             ctx.lineWidth = 8 / this.zoomLevel;
             ctx.stroke();
             ctx.globalAlpha = 1.0;
+            
+            // NEW: Draw selection info indicator
+            if (this.zoomLevel > 0.4) {
+                const infoY = organism.y - selectionRadius - 10;
+                ctx.fillStyle = `rgba(${red}, ${green}, ${blue}, 0.9)`;
+                ctx.font = `${11 / this.zoomLevel}px Space Mono, monospace`;
+                ctx.textAlign = 'center';
+                ctx.fillText(`Gen ${organism.generation} | ${organism.cells.length} cells`, organism.x, infoY);
+            }
         } else {
-            // Single cell selection
+            // Single cell selection with enhanced feedback
+            const pulseScale = 1 + Math.sin(Date.now() / 200) * 0.08;
+            
             ctx.beginPath();
-            ctx.arc(organism.x, organism.y, organism.radius + 5, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(255, 255, 0, 0.8)';
-            ctx.lineWidth = 2 / this.zoomLevel;
+            ctx.arc(organism.x, organism.y, (organism.radius + 5) * pulseScale, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(255, 255, 100, 0.9)';
+            ctx.lineWidth = 2.5 / this.zoomLevel;
             ctx.stroke();
+            
+            // Corner indicators
+            const angles = [0, Math.PI / 2, Math.PI, Math.PI * 3 / 2];
+            const cornerDist = organism.radius + 8;
+            
+            for (const angle of angles) {
+                const x = organism.x + Math.cos(angle) * cornerDist;
+                const y = organism.y + Math.sin(angle) * cornerDist;
+                
+                ctx.beginPath();
+                ctx.arc(x, y, 2 / this.zoomLevel, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 100, 0.8)';
+                ctx.fill();
+            }
         }
     }
 }

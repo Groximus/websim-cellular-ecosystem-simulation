@@ -877,21 +877,29 @@ export class Organism {
         let targetY = 0;
         let hasTarget = false;
         
-        // Heterotrophs hunt smaller organisms
+        // Heterotrophs hunt smaller organisms with improved AI
         if (this.type === 'heterotrophic' && this.huntingCooldown === 0) {
             if (!this.huntingTarget || this.huntingTarget.isDead) {
-                // Find prey
-                const nearby = this.environment.getNearbyOrganisms(this.x, this.y, 200);
+                // Find prey with improved strategy
+                const nearby = this.environment.getNearbyOrganisms(this.x, this.y, 250);
                 let bestPrey = null;
                 let bestScore = 0;
                 
                 for (const prey of nearby) {
-                    if (prey !== this && !prey.isDead && prey.radius < this.radius * 0.8) {
-                        const dist = Math.hypot(prey.x - this.x, prey.y - this.y);
-                        const score = prey.energy / (dist + 1); // Energy vs distance
-                        if (score > bestScore) {
-                            bestScore = score;
-                            bestPrey = prey;
+                    if (prey !== this && !prey.isDead) {
+                        // Only hunt if prey is significantly smaller
+                        const sizeRatio = prey.radius / this.radius;
+                        if (sizeRatio < 0.7) {
+                            const dist = Math.hypot(prey.x - this.x, prey.y - this.y);
+                            // Score based on: energy value, distance, size ratio, and prey health
+                            const energyValue = prey.energy + prey.energyReserves;
+                            const healthPenalty = prey.cells.reduce((sum, c) => sum + (c.isApoptotic ? 0.5 : 0), 1);
+                            const score = (energyValue * sizeRatio) / (dist + 10) / healthPenalty;
+                            
+                            if (score > bestScore) {
+                                bestScore = score;
+                                bestPrey = prey;
+                            }
                         }
                     }
                 }
@@ -900,19 +908,56 @@ export class Organism {
             }
             
             if (this.huntingTarget && !this.huntingTarget.isDead) {
-                targetX = this.huntingTarget.x - this.x;
-                targetY = this.huntingTarget.y - this.y;
+                // Predict prey movement for better interception
+                const dx = this.huntingTarget.x - this.x;
+                const dy = this.huntingTarget.y - this.y;
+                const dist = Math.hypot(dx, dy);
+                
+                // Lead the target based on its velocity
+                const predictionTime = dist / this.genome.maxSpeed;
+                const predictedX = this.huntingTarget.x + this.huntingTarget.vx * predictionTime;
+                const predictedY = this.huntingTarget.y + this.huntingTarget.vy * predictionTime;
+                
+                targetX = predictedX - this.x;
+                targetY = predictedY - this.y;
                 hasTarget = true;
+                
+                // Give up chase if too far or prey is too strong
+                if (dist > 300 || this.huntingTarget.radius > this.radius * 0.8) {
+                    this.huntingTarget = null;
+                }
             }
         }
         
-        // All organisms avoid toxins
+        // All organisms avoid toxins more intelligently
         const toxinLevel = this.environment.getFieldValue(this.environment.toxins, this.x, this.y);
-        if (toxinLevel > 0.5) {
+        if (toxinLevel > 0.3) {
             const gradient = this.sampleToxinGradient();
-            targetX -= gradient.x * 100; // Move away from toxins
-            targetY -= gradient.y * 100;
+            const avoidanceStrength = Math.min(200, toxinLevel * 100);
+            targetX -= gradient.x * avoidanceStrength;
+            targetY -= gradient.y * avoidanceStrength;
             hasTarget = true;
+        }
+        
+        // NEW: Avoid predators (smaller organisms flee from larger ones)
+        if (this.type !== 'heterotrophic' || this.energy < 100) {
+            const nearby = this.environment.getNearbyOrganisms(this.x, this.y, 150);
+            for (const other of nearby) {
+                if (other !== this && !other.isDead && other.type === 'heterotrophic') {
+                    if (other.radius > this.radius * 1.2) {
+                        // Flee from larger predator
+                        const dx = this.x - other.x;
+                        const dy = this.y - other.y;
+                        const dist = Math.hypot(dx, dy);
+                        if (dist < 120) {
+                            const fleeStrength = (120 - dist) / dist;
+                            targetX += dx * fleeStrength;
+                            targetY += dy * fleeStrength;
+                            hasTarget = true;
+                        }
+                    }
+                }
+            }
         }
         
         // If no specific target, follow nutrient/light gradients
