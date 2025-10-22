@@ -205,6 +205,226 @@ export class Renderer {
         ctx.fillText(`Mode: ${this.visualizationMode}`, 10, 20);
     }
     
+    // NEW: Render unified membrane outline for organism
+    renderOrganismMembrane(organism) {
+        const ctx = this.ctx;
+        
+        if (organism.cells.length === 0) return;
+        
+        // Calculate metaball-style smooth outline around all cells
+        const membranePoints = this.calculateMembraneOutline(organism);
+        
+        if (membranePoints.length < 3) return;
+        
+        // Determine membrane color and properties based on organism stats
+        const healthRatio = Math.min(1, organism.energy / organism.reproductionThreshold);
+        const avgIntegrity = organism.cells.reduce((sum, cell) => sum + cell.membraneIntegrity, 0) / organism.cells.length;
+        
+        // Color based on organism type
+        let baseColor;
+        if (organism.type === 'photosynthetic') {
+            baseColor = [0, 200, 100];
+        } else if (organism.type === 'decomposer') {
+            baseColor = [150, 120, 60];
+        } else {
+            baseColor = [200, 80, 80];
+        }
+        
+        // Adjust opacity based on health and integrity
+        const opacity = 0.3 + (healthRatio * 0.3) + (avgIntegrity * 0.2);
+        
+        // Check for membrane collisions with other organisms
+        const nearbyOrganisms = this.environment.organisms.filter(other => 
+            other !== organism && !other.isDead &&
+            Math.hypot(other.x - organism.x, other.y - organism.y) < (organism.radius + other.radius) * 2.5
+        );
+        
+        // Draw membrane outline
+        ctx.save();
+        
+        // Outer glow for collision visualization
+        if (nearbyOrganisms.length > 0) {
+            ctx.shadowColor = `rgba(${baseColor[0]}, ${baseColor[1]}, ${baseColor[2]}, 0.6)`;
+            ctx.shadowBlur = 10 / this.zoomLevel;
+        }
+        
+        // Draw smooth outline
+        ctx.beginPath();
+        ctx.moveTo(membranePoints[0].x, membranePoints[0].y);
+        
+        // Use quadratic curves for smooth organic look
+        for (let i = 0; i < membranePoints.length; i++) {
+            const current = membranePoints[i];
+            const next = membranePoints[(i + 1) % membranePoints.length];
+            const nextNext = membranePoints[(i + 2) % membranePoints.length];
+            
+            // Control point between current and next
+            const cpx = (next.x + nextNext.x) / 2;
+            const cpy = (next.y + nextNext.y) / 2;
+            
+            ctx.quadraticCurveTo(next.x, next.y, cpx, cpy);
+        }
+        
+        ctx.closePath();
+        
+        // Fill with semi-transparent color
+        ctx.fillStyle = `rgba(${baseColor[0]}, ${baseColor[1]}, ${baseColor[2]}, ${opacity * 0.15})`;
+        ctx.fill();
+        
+        // Stroke membrane outline
+        const lineWidth = (2 + healthRatio * 2) / this.zoomLevel;
+        ctx.lineWidth = lineWidth;
+        ctx.strokeStyle = `rgba(${baseColor[0]}, ${baseColor[1]}, ${baseColor[2]}, ${opacity})`;
+        ctx.stroke();
+        
+        // Draw collision effects between membranes
+        for (const other of nearbyOrganisms) {
+            this.renderMembraneCollision(organism, other, membranePoints);
+        }
+        
+        ctx.restore();
+    }
+    
+    // NEW: Calculate smooth outline around organism's cells using metaball-inspired approach
+    calculateMembraneOutline(organism) {
+        const points = [];
+        const sampleCount = Math.min(32, 12 + organism.cells.length * 4); // More points for larger organisms
+        const membraneDistance = 1.4; // Distance multiplier from cell centers
+        
+        // For single cell, just create circle
+        if (organism.cells.length === 1) {
+            const cell = organism.cells[0];
+            const radius = cell.radius * membraneDistance;
+            for (let i = 0; i < sampleCount; i++) {
+                const angle = (i / sampleCount) * Math.PI * 2;
+                points.push({
+                    x: organism.x + cell.relX + Math.cos(angle) * radius,
+                    y: organism.y + cell.relY + Math.sin(angle) * radius
+                });
+            }
+            return points;
+        }
+        
+        // For multicellular, create smooth hull around all cells
+        // Sample points around the entire organism
+        for (let i = 0; i < sampleCount; i++) {
+            const angle = (i / sampleCount) * Math.PI * 2;
+            const direction = { x: Math.cos(angle), y: Math.sin(angle) };
+            
+            // Find the furthest cell in this direction
+            let maxDist = 0;
+            let furthestPoint = { x: organism.x, y: organism.y };
+            
+            for (const cell of organism.cells) {
+                const cellX = organism.x + cell.relX;
+                const cellY = organism.y + cell.relY;
+                
+                // Project cell onto direction vector
+                const dx = cellX - organism.x;
+                const dy = cellY - organism.y;
+                const projection = dx * direction.x + dy * direction.y;
+                
+                // Distance including cell radius
+                const dist = projection + cell.radius * membraneDistance;
+                
+                if (dist > maxDist) {
+                    maxDist = dist;
+                    furthestPoint = {
+                        x: organism.x + direction.x * dist,
+                        y: organism.y + direction.y * dist
+                    };
+                }
+            }
+            
+            points.push(furthestPoint);
+        }
+        
+        // Smooth the points
+        return this.smoothMembranePoints(points, 2);
+    }
+    
+    // NEW: Smooth membrane points for organic appearance
+    smoothMembranePoints(points, iterations) {
+        let smoothed = [...points];
+        
+        for (let iter = 0; iter < iterations; iter++) {
+            const newPoints = [];
+            
+            for (let i = 0; i < smoothed.length; i++) {
+                const prev = smoothed[(i - 1 + smoothed.length) % smoothed.length];
+                const current = smoothed[i];
+                const next = smoothed[(i + 1) % smoothed.length];
+                
+                // Average with neighbors
+                newPoints.push({
+                    x: (prev.x + current.x * 2 + next.x) / 4,
+                    y: (prev.y + current.y * 2 + next.y) / 4
+                });
+            }
+            
+            smoothed = newPoints;
+        }
+        
+        return smoothed;
+    }
+    
+    // NEW: Render collision effect between two organism membranes
+    renderMembraneCollision(organism1, organism2, membrane1Points) {
+        const ctx = this.ctx;
+        
+        // Find intersection/collision zone
+        const dx = organism2.x - organism1.x;
+        const dy = organism2.y - organism1.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const combinedRadius = organism1.radius + organism2.radius;
+        
+        if (dist >= combinedRadius * 2) return; // Too far for visible collision
+        
+        // Calculate collision point (midpoint weighted by mass/size)
+        const ratio = organism1.radius / combinedRadius;
+        const collisionX = organism1.x + dx * ratio;
+        const collisionY = organism1.y + dy * ratio;
+        
+        // Collision intensity based on distance and relative energy
+        const collisionIntensity = Math.max(0, 1 - dist / (combinedRadius * 2));
+        const energyRatio = organism1.energy / Math.max(1, organism1.energy + organism2.energy);
+        
+        // Draw collision ripple effect
+        ctx.globalAlpha = collisionIntensity * 0.4;
+        
+        // Color indicates which organism is "winning" the collision
+        if (energyRatio > 0.6) {
+            // Organism1 dominant
+            ctx.strokeStyle = organism1.type === 'photosynthetic' ? 
+                'rgba(0, 255, 100, 0.8)' : 'rgba(255, 100, 100, 0.8)';
+        } else if (energyRatio < 0.4) {
+            // Organism2 dominant
+            ctx.strokeStyle = organism2.type === 'photosynthetic' ? 
+                'rgba(0, 255, 100, 0.8)' : 'rgba(255, 100, 100, 0.8)';
+        } else {
+            // Balanced
+            ctx.strokeStyle = 'rgba(255, 255, 100, 0.8)';
+        }
+        
+        // Draw pressure wave at collision point
+        const waveRadius = (organism1.radius + organism2.radius) * 0.3 * collisionIntensity;
+        const pulsePhase = (Date.now() / 300) % 1;
+        
+        for (let i = 0; i < 3; i++) {
+            const phase = (pulsePhase + i * 0.33) % 1;
+            const radius = waveRadius * (0.5 + phase * 0.5);
+            const alpha = (1 - phase) * collisionIntensity;
+            
+            ctx.globalAlpha = alpha * 0.5;
+            ctx.lineWidth = (3 - i) / this.zoomLevel;
+            ctx.beginPath();
+            ctx.arc(collisionX, collisionY, radius, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+        
+        ctx.globalAlpha = 1.0;
+    }
+    
     setVisualizationMode(mode) {
         this.visualizationMode = mode;
     }
@@ -260,6 +480,11 @@ export class Renderer {
     
     renderOrganism(organism) {
         const ctx = this.ctx;
+        
+        // NEW: Draw dynamic membrane outline for organism
+        if (organism.cells.length > 0) {
+            this.renderOrganismMembrane(organism);
+        }
         
         // NEW: Show hunting target line
         if (organism.huntingTarget && !organism.huntingTarget.isDead) {
