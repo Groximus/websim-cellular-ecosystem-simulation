@@ -1,0 +1,383 @@
+import { Cell } from './cell.js';
+import { Physics } from './physics.js';
+
+export class Organism {
+    constructor(x, y, type = 'heterotrophic') {
+        this.x = x;
+        this.y = y;
+        this.type = type; // 'photosynthetic' or 'heterotrophic'
+        
+        // Cells that make up this organism
+        this.cells = [];
+        this.createInitialCell();
+        
+        // Physical properties
+        this.vx = (Math.random() - 0.5) * 20;
+        this.vy = (Math.random() - 0.5) * 20;
+        this.radius = 0; // Calculated from cells
+        this.mass = 0; // Calculated from cells
+        
+        // Biological state
+        this.energy = 100; // ATP in relative units (FUTURE: use actual ATP molecules)
+        this.age = 0;
+        this.generation = 1;
+        this.isDead = false;
+        
+        // Metabolism constants (based on real cell biology)
+        // FUTURE IMPROVEMENT: Add genetic variation in these constants
+        // FUTURE IMPROVEMENT: Mutations during cell division
+        this.baseMetabolicRate = type === 'photosynthetic' ? 0.5 : 1.0;
+        this.reproductionThreshold = 200; // Energy needed to reproduce
+        this.reproductionCost = 100;
+        
+        // Grid position for spatial partitioning
+        this.gridX = 0;
+        this.gridY = 0;
+        
+        // Reference to environment (set when added)
+        this.environment = null;
+        
+        this.updatePhysicalProperties();
+    }
+    
+    createInitialCell() {
+        const cell = new Cell(0, 0, this.type);
+        this.cells.push(cell);
+    }
+    
+    updatePhysicalProperties() {
+        // Calculate organism size and mass from cells
+        // FUTURE IMPROVEMENT: Account for cell packing efficiency in multicellular organisms
+        
+        let totalRadius = 0;
+        let totalMass = 0;
+        
+        for (const cell of this.cells) {
+            totalRadius += cell.radius;
+            totalMass += cell.mass;
+        }
+        
+        // For multicellular: approximate as circle containing all cells
+        if (this.cells.length > 1) {
+            this.radius = totalRadius * 0.6; // Rough packing approximation
+        } else {
+            this.radius = totalRadius;
+        }
+        
+        this.mass = totalMass;
+    }
+    
+    update(dt) {
+        if (this.isDead) return;
+        
+        this.age += dt;
+        
+        // Update all cells
+        for (const cell of this.cells) {
+            cell.update(dt, this.environment, this.x, this.y);
+        }
+        
+        // Biological processes
+        this.metabolize(dt);
+        this.move(dt);
+        this.checkReproduction();
+        this.checkSurvival();
+        
+        // FUTURE IMPROVEMENT: Cell differentiation in multicellular organisms
+        // FUTURE IMPROVEMENT: Programmed cell death (apoptosis)
+        // FUTURE IMPROVEMENT: Immune response to pathogens
+    }
+    
+    metabolize(dt) {
+        if (!this.environment) return;
+        
+        // Base metabolic cost (ATP hydrolysis for maintaining cellular functions)
+        // Real cells use ~10^9 ATP per second - we simplify this
+        const baseCost = this.baseMetabolicRate * this.mass * dt;
+        this.energy -= baseCost;
+        
+        // Type-specific metabolism
+        if (this.type === 'photosynthetic') {
+            this.photosynthesize(dt);
+        } else {
+            this.consumeNutrients(dt);
+        }
+        
+        // All cells perform cellular respiration
+        this.cellularRespiration(dt);
+        
+        // FUTURE IMPROVEMENT: Fermentation pathway when oxygen is low (Pasteur effect)
+        // FUTURE IMPROVEMENT: Nitrogen fixation for some organisms
+        // FUTURE IMPROVEMENT: Chemosynthesis near thermal vents
+    }
+    
+    photosynthesize(dt) {
+        // Photosynthesis: 6 CO2 + 6 H2O + light → C6H12O6 + 6 O2
+        // Efficiency: ~3-6% of light energy converted (we use 5%)
+        
+        const lightEnergy = this.environment.lightIntensity * 10 * dt;
+        const co2Available = this.environment.getFieldValue(this.environment.co2, this.x, this.y);
+        
+        // Limited by light or CO2 (Liebig's law of minimum)
+        const maxPhotosynthesis = Math.min(lightEnergy * 0.05, co2Available * 2);
+        
+        if (maxPhotosynthesis > 0) {
+            this.energy += maxPhotosynthesis * this.cells.length;
+            
+            // Consume CO2
+            this.environment.modifyFieldValue(
+                this.environment.co2,
+                this.x, this.y,
+                -maxPhotosynthesis * 0.5 * dt
+            );
+            
+            // Produce O2
+            this.environment.modifyFieldValue(
+                this.environment.oxygen,
+                this.x, this.y,
+                maxPhotosynthesis * 0.5 * dt
+            );
+        }
+        
+        // FUTURE IMPROVEMENT: Separate light-dependent and light-independent reactions
+        // FUTURE IMPROVEMENT: Chlorophyll concentration affects efficiency
+        // FUTURE IMPROVEMENT: Photorespiration at high O2/low CO2
+    }
+    
+    consumeNutrients(dt) {
+        // Active transport of glucose across membrane (requires ATP)
+        // FUTURE IMPROVEMENT: Implement Michaelis-Menten kinetics for uptake
+        
+        const nutrients = this.environment.getFieldValue(
+            this.environment.nutrients,
+            this.x, this.y
+        );
+        
+        if (nutrients > 0.1) {
+            const uptakeRate = 2.0 * dt * this.cells.length;
+            const consumed = Math.min(nutrients, uptakeRate);
+            
+            // Consume nutrients from environment
+            this.environment.modifyFieldValue(
+                this.environment.nutrients,
+                this.x, this.y,
+                -consumed
+            );
+            
+            // FUTURE IMPROVEMENT: Store as glycogen, not immediate ATP
+            // For now, simplified: nutrients directly become stored energy
+            this.energy += consumed * 5; // Each unit of glucose yields ~32 ATP in reality
+        }
+        
+        // Predation: consume nearby organisms
+        // FUTURE IMPROVEMENT: More sophisticated predator-prey dynamics
+        // FUTURE IMPROVEMENT: Engulfment mechanics (phagocytosis)
+        const nearby = this.environment.getNearbyOrganisms(this.x, this.y, this.radius * 3);
+        for (const prey of nearby) {
+            if (prey !== this && prey.radius < this.radius * 0.7 && !prey.isDead) {
+                const dist = Math.hypot(prey.x - this.x, prey.y - this.y);
+                if (dist < this.radius + prey.radius) {
+                    // Consume the prey
+                    this.energy += prey.energy * 0.7; // 70% efficiency
+                    prey.isDead = true;
+                }
+            }
+        }
+    }
+    
+    cellularRespiration(dt) {
+        // Aerobic respiration: C6H12O6 + 6 O2 → 6 CO2 + 6 H2O + 32 ATP
+        // FUTURE IMPROVEMENT: Model actual electron transport chain
+        // FUTURE IMPROVEMENT: Proton gradient and ATP synthase
+        
+        const oxygen = this.environment.getFieldValue(
+            this.environment.oxygen,
+            this.x, this.y
+        );
+        
+        if (oxygen > 0.01 && this.energy > 10) {
+            const respirationRate = 1.0 * dt * this.cells.length;
+            const oxygenUsed = Math.min(oxygen * 0.1, respirationRate);
+            
+            // Consume O2
+            this.environment.modifyFieldValue(
+                this.environment.oxygen,
+                this.x, this.y,
+                -oxygenUsed
+            );
+            
+            // Produce CO2
+            this.environment.modifyFieldValue(
+                this.environment.co2,
+                this.x, this.y,
+                oxygenUsed * 0.9
+            );
+            
+            // Produce waste products
+            this.environment.modifyFieldValue(
+                this.environment.waste,
+                this.x, this.y,
+                oxygenUsed * 0.1
+            );
+            
+            // Gain energy (ATP) - aerobic is efficient
+            this.energy += oxygenUsed * 3;
+        }
+    }
+    
+    move(dt) {
+        if (!this.environment) return;
+        
+        // FUTURE IMPROVEMENT: Implement chemotaxis (movement toward nutrients)
+        // FUTURE IMPROVEMENT: Phototaxis for photosynthetic organisms
+        // FUTURE IMPROVEMENT: Flagella-based propulsion with energy cost
+        
+        // Random walk with biased movement toward favorable conditions
+        const chemotaxisStrength = 50;
+        
+        // Sample nutrient gradient
+        const gradient = this.sampleGradient();
+        
+        // Add gradient-following force
+        this.vx += gradient.x * chemotaxisStrength * dt;
+        this.vy += gradient.y * chemotaxisStrength * dt;
+        
+        // Random motion (Brownian motion approximation)
+        this.vx += (Math.random() - 0.5) * 30 * dt;
+        this.vy += (Math.random() - 0.5) * 30 * dt;
+        
+        // Drag (viscosity of medium)
+        // FUTURE IMPROVEMENT: Use real Stokes' law for viscous drag
+        const drag = 0.95;
+        this.vx *= drag;
+        this.vy *= drag;
+        
+        // Speed limit
+        const maxSpeed = 50;
+        const speed = Math.hypot(this.vx, this.vy);
+        if (speed > maxSpeed) {
+            this.vx = (this.vx / speed) * maxSpeed;
+            this.vy = (this.vy / speed) * maxSpeed;
+        }
+        
+        // Update position
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        
+        // Wrap around boundaries (toroidal world)
+        // FUTURE IMPROVEMENT: Add solid boundaries with collision response
+        if (this.x < 0) this.x += this.environment.width;
+        if (this.x > this.environment.width) this.x -= this.environment.width;
+        if (this.y < 0) this.y += this.environment.height;
+        if (this.y > this.environment.height) this.y -= this.environment.height;
+        
+        // Energy cost of movement
+        const movementCost = speed * 0.001 * dt * this.mass;
+        this.energy -= movementCost;
+    }
+    
+    sampleGradient() {
+        // Sample chemical concentration gradient
+        const sampleDist = 10;
+        const current = this.environment.getFieldValue(
+            this.type === 'photosynthetic' ? 
+                this.environment.co2 : 
+                this.environment.nutrients,
+            this.x,
+            this.y
+        );
+        
+        const right = this.environment.getFieldValue(
+            this.type === 'photosynthetic' ? 
+                this.environment.co2 : 
+                this.environment.nutrients,
+            this.x + sampleDist,
+            this.y
+        );
+        
+        const up = this.environment.getFieldValue(
+            this.type === 'photosynthetic' ? 
+                this.environment.co2 : 
+                this.environment.nutrients,
+            this.x,
+            this.y + sampleDist
+        );
+        
+        return {
+            x: (right - current) / sampleDist,
+            y: (up - current) / sampleDist
+        };
+    }
+    
+    checkReproduction() {
+        if (this.energy > this.reproductionThreshold) {
+            this.reproduce();
+        }
+    }
+    
+    reproduce() {
+        // Binary fission (for unicellular) or budding (for multicellular)
+        // FUTURE IMPROVEMENT: Sexual reproduction with genetic recombination
+        // FUTURE IMPROVEMENT: Meiosis and gamete formation
+        // FUTURE IMPROVEMENT: Horizontal gene transfer (bacterial conjugation)
+        
+        this.energy -= this.reproductionCost;
+        
+        // Create offspring
+        const offspring = new Organism(
+            this.x + (Math.random() - 0.5) * 30,
+            this.y + (Math.random() - 0.5) * 30,
+            this.type
+        );
+        
+        offspring.generation = this.generation + 1;
+        offspring.energy = this.reproductionCost * 0.8;
+        
+        // Simple inheritance (FUTURE: actual genetic system)
+        offspring.baseMetabolicRate = this.baseMetabolicRate * (0.95 + Math.random() * 0.1);
+        
+        // For multicellular organisms, may split into two
+        if (this.cells.length > 1) {
+            const splitPoint = Math.floor(this.cells.length / 2);
+            offspring.cells = this.cells.splice(splitPoint);
+            this.updatePhysicalProperties();
+        }
+        
+        offspring.updatePhysicalProperties();
+        
+        if (this.environment) {
+            this.environment.addOrganism(offspring);
+        }
+    }
+    
+    checkSurvival() {
+        // Death conditions
+        // FUTURE IMPROVEMENT: Senescence (aging-related death)
+        // FUTURE IMPROVEMENT: Death from toxic waste buildup
+        // FUTURE IMPROVEMENT: Death from extreme temperature
+        
+        if (this.energy <= 0) {
+            this.isDead = true;
+        }
+        
+        // Maximum age (Hayflick limit approximation)
+        const maxAge = 300; // seconds
+        if (this.age > maxAge) {
+            this.isDead = true;
+        }
+    }
+    
+    getInfo() {
+        return {
+            type: this.type,
+            cells: this.cells.length,
+            energy: this.energy.toFixed(1),
+            age: this.age.toFixed(1),
+            generation: this.generation,
+            radius: this.radius.toFixed(1),
+            mass: this.mass.toFixed(2),
+            speed: Math.hypot(this.vx, this.vy).toFixed(1)
+        };
+    }
+}
+

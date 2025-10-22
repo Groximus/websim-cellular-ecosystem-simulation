@@ -1,0 +1,163 @@
+import { Environment } from './environment.js';
+import { Renderer } from './renderer.js';
+import { UI } from './ui.js';
+import { Organism } from './organism.js';
+
+// FUTURE IMPROVEMENT: Add save/load simulation state functionality
+// FUTURE IMPROVEMENT: Add time-lapse recording feature
+// FUTURE IMPROVEMENT: Add genetic algorithm for organism evolution over many generations
+
+class Simulation {
+    constructor() {
+        this.canvas = document.getElementById('simulationCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        
+        // Set canvas size
+        this.resizeCanvas();
+        window.addEventListener('resize', () => this.resizeCanvas());
+        
+        // Core systems
+        this.environment = new Environment(2000, 2000); // 2000x2000 world
+        this.renderer = new Renderer(this.canvas, this.ctx, this.environment);
+        this.ui = new UI(this);
+        
+        // Simulation state
+        this.isRunning = true;
+        this.speed = 1.0;
+        this.lastTime = performance.now();
+        this.deltaAccumulator = 0;
+        this.fixedTimeStep = 1000 / 60; // 60 FPS physics
+        
+        // Initialize organisms
+        this.initializeEcosystem();
+        
+        // Start simulation loop
+        this.loop();
+        
+        // Handle mouse interaction
+        this.setupInteraction();
+    }
+    
+    resizeCanvas() {
+        const container = this.canvas.parentElement;
+        this.canvas.width = container.clientWidth;
+        this.canvas.height = container.clientHeight;
+    }
+    
+    initializeEcosystem() {
+        // FUTURE IMPROVEMENT: Add different biomes with varying conditions
+        // FUTURE IMPROVEMENT: Add seasonal changes that affect organism behavior
+        
+        // Add photosynthetic organisms (like algae/cyanobacteria)
+        for (let i = 0; i < 30; i++) {
+            const x = Math.random() * this.environment.width;
+            const y = Math.random() * this.environment.height;
+            const organism = new Organism(x, y, 'photosynthetic');
+            this.environment.addOrganism(organism);
+        }
+        
+        // Add heterotrophic organisms (consumers)
+        for (let i = 0; i < 20; i++) {
+            const x = Math.random() * this.environment.width;
+            const y = Math.random() * this.environment.height;
+            const organism = new Organism(x, y, 'heterotrophic');
+            this.environment.addOrganism(organism);
+        }
+        
+        // FUTURE IMPROVEMENT: Add decomposers that break down dead cells
+        // FUTURE IMPROVEMENT: Add parasitic organisms
+        // FUTURE IMPROVEMENT: Add colonial organisms that can work together
+    }
+    
+    setupInteraction() {
+        let isDragging = false;
+        let lastX = 0;
+        let lastY = 0;
+        
+        this.canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            
+            // Check for organism click
+            const rect = this.canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            const worldPos = this.renderer.screenToWorld(x, y);
+            
+            this.environment.selectOrganismAt(worldPos.x, worldPos.y);
+            this.ui.updateOrganismInfo();
+        });
+        
+        this.canvas.addEventListener('mousemove', (e) => {
+            if (isDragging) {
+                const dx = e.clientX - lastX;
+                const dy = e.clientY - lastY;
+                this.renderer.pan(dx, dy);
+                lastX = e.clientX;
+                lastY = e.clientY;
+            }
+        });
+        
+        this.canvas.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+        
+        this.canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const delta = e.deltaY > 0 ? 0.9 : 1.1;
+            this.renderer.zoom(delta);
+        });
+    }
+    
+    update(dt) {
+        // Update environment (diffusion, chemical reactions)
+        this.environment.update(dt);
+        
+        // Update statistics
+        this.ui.updateStats();
+    }
+    
+    loop() {
+        const currentTime = performance.now();
+        const frameTime = currentTime - this.lastTime;
+        this.lastTime = currentTime;
+        
+        if (this.isRunning) {
+            // Accumulate time with speed multiplier
+            this.deltaAccumulator += frameTime * this.speed;
+            
+            // Fixed timestep updates for stable physics
+            while (this.deltaAccumulator >= this.fixedTimeStep) {
+                this.update(this.fixedTimeStep / 1000);
+                this.deltaAccumulator -= this.fixedTimeStep;
+            }
+        }
+        
+        // Always render (even when paused)
+        this.renderer.render();
+        
+        requestAnimationFrame(() => this.loop());
+    }
+    
+    reset() {
+        this.environment.clear();
+        this.initializeEcosystem();
+        this.renderer.resetView();
+    }
+    
+    togglePause() {
+        this.isRunning = !this.isRunning;
+        return this.isRunning;
+    }
+    
+    setSpeed(speed) {
+        this.speed = speed;
+    }
+}
+
+// Initialize simulation when page loads
+window.addEventListener('load', () => {
+    window.simulation = new Simulation();
+});
+
