@@ -55,7 +55,7 @@ export class Organism {
             mutationRate: 0.05,
             lifespan: 280 + Math.random() * 40,
             maxCells: this.type === 'decomposer' ? 3 : (5 + Math.floor(Math.random() * 5)), // NEW: max multicellular size
-            cellDivisionThreshold: 150 // NEW: energy needed for cell division
+            cellDivisionThreshold: 80 // Lowered from 150 to make growth easier
         };
         
         return baseGenome;
@@ -93,6 +93,9 @@ export class Organism {
     createInitialCell() {
         const cell = new Cell(0, 0, this.type);
         this.cells.push(cell);
+        
+        // Give initial cell more ATP to jumpstart growth
+        cell.atp = 120;
     }
     
     updatePhysicalProperties() {
@@ -444,10 +447,11 @@ export class Organism {
         if (this.energy < this.genome.cellDivisionThreshold) return;
         if (this.timeSinceLastDivision < this.cellDivisionCooldown) return;
         
-        // Find a cell ready for division (in M phase)
+        // Find a cell ready for division (in M phase or high ATP)
         let dividingCell = null;
         for (const cell of this.cells) {
-            if (cell.readyForDivision && !cell.isApoptotic) {
+            // More lenient: allow division if cell has enough ATP even if not in M phase
+            if ((cell.readyForDivision || cell.atp > 100) && !cell.isApoptotic) {
                 dividingCell = cell;
                 break;
             }
@@ -455,8 +459,8 @@ export class Organism {
         
         if (!dividingCell) return;
         
-        // Cell division costs energy
-        const divisionCost = 40;
+        // Cell division costs energy (reduced cost)
+        const divisionCost = 30; // Reduced from 40
         this.energy -= divisionCost;
         
         // Create new cell adjacent to dividing cell

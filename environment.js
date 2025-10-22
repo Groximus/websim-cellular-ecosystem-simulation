@@ -297,15 +297,23 @@ export class Environment {
     }
     
     selectOrganismAt(x, y) {
-        // Find closest organism to click
+        // Find organism whose cell was clicked
         let closest = null;
-        let closestDist = 50; // Max selection distance
+        let closestDist = Infinity;
         
         for (const organism of this.organisms) {
-            const dist = Math.hypot(organism.x - x, organism.y - y);
-            if (dist < closestDist && dist < organism.radius + 20) {
-                closest = organism;
-                closestDist = dist;
+            // Check if click is within any cell of this organism
+            for (const cell of organism.cells) {
+                const cellX = organism.x + cell.relX;
+                const cellY = organism.y + cell.relY;
+                const dist = Math.hypot(cellX - x, cellY - y);
+                
+                // If click is within this cell's radius
+                if (dist < cell.radius && dist < closestDist) {
+                    closest = organism;
+                    closestDist = dist;
+                    break; // Found a cell in this organism, no need to check more
+                }
             }
         }
         

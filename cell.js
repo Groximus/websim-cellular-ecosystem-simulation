@@ -267,33 +267,34 @@ export class Cell {
     
     updateCellCycle(dt) {
         // IMPROVED: Full cell cycle with G1, S, G2, M phases
+        // Made more permissive for faster multicellular growth
         
-        if (this.atp < 30) {
+        if (this.atp < 20) { // Lowered from 30
             // Cell cycle arrest at low energy
             return;
         }
         
-        // Cyclin accumulation drives cell cycle
+        // Cyclin accumulation drives cell cycle (faster rate)
         if (this.cyclePhase !== 'M') {
-            this.cyclinsLevel += dt * 0.02;
+            this.cyclinsLevel += dt * 0.04; // Increased from 0.02
         }
         
         switch (this.cyclePhase) {
             case 'G1': // Growth phase 1
-                this.cycleProgress += dt * 0.015;
+                this.cycleProgress += dt * 0.025; // Faster progression
                 
-                // G1 checkpoint: check for sufficient size and nutrients
-                if (this.cycleProgress > 1.0 && this.atp > 80 && this.cyclinsLevel > 0.5) {
+                // G1 checkpoint: check for sufficient size and nutrients (more lenient)
+                if (this.cycleProgress > 1.0 && this.atp > 50 && this.cyclinsLevel > 0.3) { // Lowered requirements
                     this.cyclePhase = 'S';
                     this.cycleProgress = 0;
                 }
                 break;
                 
             case 'S': // DNA synthesis phase
-                this.cycleProgress += dt * 0.01;
+                this.cycleProgress += dt * 0.015; // Slightly faster
                 
                 // DNA replication requires ATP
-                this.atp -= 2 * dt;
+                this.atp -= 1.5 * dt; // Reduced cost
                 
                 // DNA content increases
                 this.dnaContent = 1 + this.cycleProgress;
@@ -306,12 +307,12 @@ export class Cell {
                 break;
                 
             case 'G2': // Growth phase 2
-                this.cycleProgress += dt * 0.012;
+                this.cycleProgress += dt * 0.02; // Faster
                 
-                // G2 checkpoint: check for DNA damage
-                const hasSignificantDamage = this.oxidativeDamage > 20 || this.membraneIntegrity < 0.5;
+                // G2 checkpoint: check for DNA damage (more lenient)
+                const hasSignificantDamage = this.oxidativeDamage > 30 || this.membraneIntegrity < 0.3; // More tolerant
                 
-                if (this.cycleProgress > 1.0 && !hasSignificantDamage && this.cyclinsLevel > 1.0) {
+                if (this.cycleProgress > 1.0 && !hasSignificantDamage && this.cyclinsLevel > 0.7) { // Lower threshold
                     this.cyclePhase = 'M';
                     this.cycleProgress = 0;
                 } else if (hasSignificantDamage) {
@@ -323,8 +324,8 @@ export class Cell {
                 break;
                 
             case 'M': // Mitosis
-                this.cycleProgress += dt * 0.02;
-                this.atp -= 3 * dt; // Mitosis is energy-intensive
+                this.cycleProgress += dt * 0.03; // Faster mitosis
+                this.atp -= 2 * dt; // Reduced from 3
                 
                 if (this.cycleProgress > 1.0) {
                     // Ready for division (handled at organism level)

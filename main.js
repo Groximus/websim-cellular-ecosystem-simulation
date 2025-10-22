@@ -48,11 +48,12 @@ class Simulation {
         // FUTURE IMPROVEMENT: Add different biomes with varying conditions
         // FUTURE IMPROVEMENT: Add seasonal changes that affect organism behavior
         
-        // Add photosynthetic organisms (like algae/cyanobacteria)
+        // Add photosynthetic organisms (like algae/cyanobacteria) with more starting energy
         for (let i = 0; i < 30; i++) {
             const x = Math.random() * this.environment.width;
             const y = Math.random() * this.environment.height;
             const organism = new Organism(x, y, 'photosynthetic');
+            organism.energy = 150; // Give them a head start
             this.environment.addOrganism(organism);
         }
         
@@ -61,6 +62,7 @@ class Simulation {
             const x = Math.random() * this.environment.width;
             const y = Math.random() * this.environment.height;
             const organism = new Organism(x, y, 'heterotrophic');
+            organism.energy = 150; // Give them a head start
             this.environment.addOrganism(organism);
         }
         
@@ -69,6 +71,7 @@ class Simulation {
             const x = Math.random() * this.environment.width;
             const y = Math.random() * this.environment.height;
             const organism = new Organism(x, y, 'decomposer');
+            organism.energy = 150; // Give them a head start
             this.environment.addOrganism(organism);
         }
         
