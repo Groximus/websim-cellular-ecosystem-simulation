@@ -163,7 +163,7 @@ export class UI {
         
         const info = organism.getInfo();
         
-        // NEW: Show cell cycle and stress information
+        // Cell details
         let cellDetails = '';
         if (organism.cells.length > 0) {
             const cell = organism.cells[0];
@@ -187,11 +187,12 @@ export class UI {
             <div><strong>Type:</strong> ${info.type}</div>
             <div><strong>Cells:</strong> ${info.cells}</div>
             <div><strong>Energy:</strong> ${info.energy} ATP</div>
+            <div><strong>Reserves:</strong> ${info.reserves}</div>
             <div><strong>Age:</strong> ${info.age}s</div>
             <div><strong>Generation:</strong> ${info.generation}</div>
-            <div><strong>Radius:</strong> ${info.radius}μm</div>
-            <div><strong>Mass:</strong> ${info.mass}pg</div>
             <div><strong>Speed:</strong> ${info.speed}μm/s</div>
+            <div><strong>Hunting:</strong> ${info.hunting}</div>
+            <div><strong>Symbionts:</strong> ${info.symbionts}</div>
             ${cellDetails}
             <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1);">
                 <strong>Genome:</strong><br>

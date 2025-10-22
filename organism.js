@@ -26,9 +26,21 @@ export class Organism {
         this.generation = 1;
         this.isDead = false;
         
+        // NEW: Energy storage (glycogen/lipids)
+        this.energyReserves = 0;
+        this.maxEnergyReserves = 300;
+        
+        // NEW: Hunting behavior for heterotrophs
+        this.huntingTarget = null;
+        this.huntingCooldown = 0;
+        
+        // NEW: Symbiotic relationships
+        this.symbioticPartners = [];
+        this.symbiosisBonus = 0;
+        
         // NEW: Cell division tracking
         this.timeSinceLastDivision = 0;
-        this.cellDivisionCooldown = 5; // seconds between divisions
+        this.cellDivisionCooldown = 5;
         
         // Metabolism constants - now derived from genome
         this.baseMetabolicRate = this.genome.metabolicRate;
@@ -125,6 +137,7 @@ export class Organism {
         
         this.age += dt;
         this.timeSinceLastDivision += dt;
+        this.huntingCooldown = Math.max(0, this.huntingCooldown - dt);
         
         // Update all cells (pass organism reference for cell-cell interactions)
         for (const cell of this.cells) {
@@ -134,15 +147,21 @@ export class Organism {
         // NEW: Handle cell-cell mechanical interactions
         this.handleCellularMechanics(dt);
         
+        // NEW: Cell sorting in multicellular organisms
+        this.sortCellsByType(dt);
+        
         // Biological processes
         this.metabolize(dt);
-        this.move(dt);
-        this.attemptCellDivision(); // NEW: Try to grow
+        
+        // NEW: Check for symbiotic relationships
+        this.updateSymbioticRelationships(dt);
+        
+        // NEW: Intelligent movement with hunting
+        this.intelligentMovement(dt);
+        
+        this.attemptCellDivision();
         this.checkReproduction();
         this.checkSurvival();
-        
-        // IMPROVEMENT: Cell differentiation in multicellular organisms
-        // IMPROVEMENT: Immune response to pathogens
     }
     
     // NEW: Handle mechanical interactions between cells in multicellular organisms
@@ -275,29 +294,38 @@ export class Organism {
         
         // NEW: Q10 temperature coefficient - metabolism doubles every 10°C
         const Q10 = 2.0;
-        const referenceTemp = 37; // °C
+        const referenceTemp = 37;
         const tempFactor = Math.pow(Q10, (this.environment.temperature - referenceTemp) / 10);
         
-        // Base metabolic cost (ATP hydrolysis for maintaining cellular functions)
-        // Real cells use ~10^9 ATP per second - we simplify this
+        // Base metabolic cost
         const baseCost = this.baseMetabolicRate * this.mass * dt * tempFactor;
         this.energy -= baseCost;
+        
+        // NEW: Convert excess energy to reserves
+        if (this.energy > 150 && this.energyReserves < this.maxEnergyReserves) {
+            const storageRate = (this.energy - 150) * 0.2 * dt;
+            this.energy -= storageRate;
+            this.energyReserves += storageRate * 0.9; // 90% efficiency
+        }
+        
+        // NEW: Use reserves when energy is low
+        if (this.energy < 50 && this.energyReserves > 0) {
+            const mobilizationRate = Math.min(this.energyReserves, 20 * dt);
+            this.energyReserves -= mobilizationRate;
+            this.energy += mobilizationRate * 0.85; // 85% efficiency
+        }
         
         // Type-specific metabolism
         if (this.type === 'photosynthetic') {
             this.photosynthesize(dt, tempFactor);
         } else if (this.type === 'decomposer') {
-            this.decompose(dt, tempFactor); // NEW: Decomposer metabolism
+            this.decompose(dt, tempFactor);
         } else {
             this.consumeNutrients(dt, tempFactor);
         }
         
         // All cells perform cellular respiration
         this.cellularRespiration(dt, tempFactor);
-        
-        // FUTURE IMPROVEMENT: Fermentation pathway when oxygen is low (Pasteur effect)
-        // FUTURE IMPROVEMENT: Nitrogen fixation for some organisms
-        // FUTURE IMPROVEMENT: Chemosynthesis near thermal vents
     }
     
     photosynthesize(dt, tempFactor = 1) {
@@ -405,16 +433,16 @@ export class Organism {
             this.energy += consumed * 5 * this.genome.nutrientEfficiency;
         }
         
-        // Predation: consume nearby organisms
-        const nearby = this.environment.getNearbyOrganisms(this.x, this.y, this.radius * 3);
-        for (const prey of nearby) {
-            if (prey !== this && prey.radius < this.radius * 0.7 && !prey.isDead) {
-                const dist = Math.hypot(prey.x - this.x, prey.y - this.y);
-                if (dist < this.radius + prey.radius) {
-                    // Consume the prey
-                    this.energy += prey.energy * 0.7;
-                    prey.isDead = true;
-                }
+        // NEW: Enhanced predation with hunting behavior
+        if (this.huntingTarget && !this.huntingTarget.isDead) {
+            const dist = Math.hypot(this.huntingTarget.x - this.x, this.huntingTarget.y - this.y);
+            if (dist < this.radius + this.huntingTarget.radius) {
+                // Successful hunt
+                this.energy += this.huntingTarget.energy * 0.7;
+                this.energyReserves += this.huntingTarget.energyReserves * 0.6;
+                this.huntingTarget.isDead = true;
+                this.huntingTarget = null;
+                this.huntingCooldown = 10; // Rest after hunt
             }
         }
     }
@@ -683,16 +711,223 @@ export class Organism {
         }
     }
     
+    // NEW: Intelligent movement with hunting and avoidance
+    intelligentMovement(dt) {
+        if (!this.environment) return;
+        
+        const chemotaxisStrength = 50;
+        let targetX = 0;
+        let targetY = 0;
+        let hasTarget = false;
+        
+        // Heterotrophs hunt smaller organisms
+        if (this.type === 'heterotrophic' && this.huntingCooldown === 0) {
+            if (!this.huntingTarget || this.huntingTarget.isDead) {
+                // Find prey
+                const nearby = this.environment.getNearbyOrganisms(this.x, this.y, 200);
+                let bestPrey = null;
+                let bestScore = 0;
+                
+                for (const prey of nearby) {
+                    if (prey !== this && !prey.isDead && prey.radius < this.radius * 0.8) {
+                        const dist = Math.hypot(prey.x - this.x, prey.y - this.y);
+                        const score = prey.energy / (dist + 1); // Energy vs distance
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestPrey = prey;
+                        }
+                    }
+                }
+                
+                this.huntingTarget = bestPrey;
+            }
+            
+            if (this.huntingTarget && !this.huntingTarget.isDead) {
+                targetX = this.huntingTarget.x - this.x;
+                targetY = this.huntingTarget.y - this.y;
+                hasTarget = true;
+            }
+        }
+        
+        // All organisms avoid toxins
+        const toxinLevel = this.environment.getFieldValue(this.environment.toxins, this.x, this.y);
+        if (toxinLevel > 0.5) {
+            const gradient = this.sampleToxinGradient();
+            targetX -= gradient.x * 100; // Move away from toxins
+            targetY -= gradient.y * 100;
+            hasTarget = true;
+        }
+        
+        // If no specific target, follow nutrient/light gradients
+        if (!hasTarget) {
+            const gradient = this.sampleGradient();
+            targetX = gradient.x;
+            targetY = gradient.y;
+        }
+        
+        // Apply movement forces
+        if (hasTarget || (targetX !== 0 || targetY !== 0)) {
+            const magnitude = Math.hypot(targetX, targetY);
+            if (magnitude > 0) {
+                this.vx += (targetX / magnitude) * chemotaxisStrength * dt;
+                this.vy += (targetY / magnitude) * chemotaxisStrength * dt;
+            }
+        }
+        
+        // Random motion (Brownian motion approximation)
+        this.vx += (Math.random() - 0.5) * 30 * dt;
+        this.vy += (Math.random() - 0.5) * 30 * dt;
+        
+        // Drag (viscosity of medium)
+        const drag = 0.95;
+        this.vx *= drag;
+        this.vy *= drag;
+        
+        // Speed limit based on genome
+        const maxSpeed = this.genome.maxSpeed;
+        const speed = Math.hypot(this.vx, this.vy);
+        if (speed > maxSpeed) {
+            this.vx = (this.vx / speed) * maxSpeed;
+            this.vy = (this.vy / speed) * maxSpeed;
+        }
+        
+        // Update position
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        
+        // Wrap around boundaries
+        if (this.x < 0) this.x += this.environment.width;
+        if (this.x > this.environment.width) this.x -= this.environment.width;
+        if (this.y < 0) this.y += this.environment.height;
+        if (this.y > this.environment.height) this.y -= this.environment.height;
+        
+        // Energy cost of movement
+        const movementCost = speed * 0.001 * dt * this.mass;
+        this.energy -= movementCost;
+    }
+    
+    sampleToxinGradient() {
+        const sampleDist = 10;
+        const current = this.environment.getFieldValue(this.environment.toxins, this.x, this.y);
+        const right = this.environment.getFieldValue(this.environment.toxins, this.x + sampleDist, this.y);
+        const up = this.environment.getFieldValue(this.environment.toxins, this.x, this.y + sampleDist);
+        
+        return {
+            x: (right - current) / sampleDist,
+            y: (up - current) / sampleDist
+        };
+    }
+    
+    // NEW: Symbiotic relationships between organisms
+    updateSymbioticRelationships(dt) {
+        if (!this.environment) return;
+        
+        // Find nearby organisms of compatible types
+        const nearby = this.environment.getNearbyOrganisms(this.x, this.y, this.radius * 5);
+        this.symbioticPartners = [];
+        this.symbiosisBonus = 0;
+        
+        for (const other of nearby) {
+            if (other === this || other.isDead) continue;
+            
+            const dist = Math.hypot(other.x - this.x, other.y - this.y);
+            
+            // Photosynthetic + Heterotrophic mutualism
+            if ((this.type === 'photosynthetic' && other.type === 'heterotrophic') ||
+                (this.type === 'heterotrophic' && other.type === 'photosynthetic')) {
+                
+                if (dist < this.radius * 3) {
+                    this.symbioticPartners.push(other);
+                    
+                    // Exchange benefits
+                    if (this.type === 'photosynthetic') {
+                        // Give O2, receive CO2
+                        const o2Bonus = 2 * dt;
+                        this.environment.modifyFieldValue(this.environment.oxygen, other.x, other.y, o2Bonus);
+                        this.energy += 1 * dt; // Benefit from CO2
+                    } else {
+                        // Receive O2, give CO2
+                        this.symbiosisBonus += 1 * dt;
+                        this.energy += this.symbiosisBonus;
+                    }
+                }
+            }
+            
+            // Same-type cooperation for defense
+            if (this.type === other.type && dist < this.radius * 4) {
+                this.symbiosisBonus += 0.5 * dt; // Safety in numbers
+            }
+        }
+    }
+    
+    // NEW: Cell sorting in multicellular organisms (like in real development)
+    sortCellsByType(dt) {
+        if (this.cells.length < 4) return;
+        
+        // Cells of the same type attract each other (differential adhesion)
+        for (let i = 0; i < this.cells.length; i++) {
+            const cell1 = this.cells[i];
+            if (cell1.cellRole === 'general') continue;
+            
+            let avgX = 0, avgY = 0, count = 0;
+            
+            // Find other cells of same type
+            for (let j = 0; j < this.cells.length; j++) {
+                if (i === j) continue;
+                const cell2 = this.cells[j];
+                
+                if (cell1.cellRole === cell2.cellRole) {
+                    avgX += cell2.relX;
+                    avgY += cell2.relY;
+                    count++;
+                }
+            }
+            
+            if (count > 0) {
+                avgX /= count;
+                avgY /= count;
+                
+                // Move toward center of same-type cells
+                const dx = avgX - cell1.relX;
+                const dy = avgY - cell1.relY;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                
+                if (dist > 0.1) {
+                    const sortingForce = 0.5 * dt;
+                    cell1.relX += (dx / dist) * sortingForce;
+                    cell1.relY += (dy / dist) * sortingForce;
+                }
+            }
+        }
+        
+        // Protective cells move to periphery
+        for (const cell of this.cells) {
+            if (cell.cellRole === 'protective') {
+                const dist = Math.sqrt(cell.relX * cell.relX + cell.relY * cell.relY);
+                const targetDist = this.radius * 0.8;
+                
+                if (dist < targetDist && dist > 0.1) {
+                    const pushForce = 0.3 * dt;
+                    cell.relX += (cell.relX / dist) * pushForce;
+                    cell.relY += (cell.relY / dist) * pushForce;
+                }
+            }
+        }
+    }
+    
     getInfo() {
         return {
             type: this.type,
             cells: this.cells.length,
             energy: this.energy.toFixed(1),
+            reserves: this.energyReserves.toFixed(1),
             age: this.age.toFixed(1),
             generation: this.generation,
             radius: this.radius.toFixed(1),
             mass: this.mass.toFixed(2),
-            speed: Math.hypot(this.vx, this.vy).toFixed(1)
+            speed: Math.hypot(this.vx, this.vy).toFixed(1),
+            hunting: this.huntingTarget ? 'Yes' : 'No',
+            symbionts: this.symbioticPartners.length
         };
     }
 }

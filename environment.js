@@ -8,36 +8,33 @@ export class Environment {
         this.selectedOrganism = null;
         
         // Environmental parameters (based on real biological conditions)
-        this.temperature = 37; // Celsius (body temp)
-        this.lightIntensity = 1.0; // 0-1 (for photosynthesis)
-        this.nutrientDensity = 0.5; // 0-1 base nutrient availability
+        this.temperature = 37;
+        this.lightIntensity = 1.0;
+        this.nutrientDensity = 0.5;
         
         // Spatial grid for efficient collision detection and nutrient tracking
-        // FUTURE IMPROVEMENT: Use quadtree for better spatial partitioning with variable organism density
-        this.gridSize = 50; // pixels per grid cell
+        this.gridSize = 50;
         this.gridWidth = Math.ceil(width / this.gridSize);
         this.gridHeight = Math.ceil(height / this.gridSize);
         this.initializeGrid();
         
-        // Chemical gradient fields (simplified for performance)
-        // FUTURE IMPROVEMENT: Implement full reaction-diffusion equations (Turing patterns)
-        // IMPROVEMENT: Add mineral gradients (Ca2+, Mg2+, Fe2+, etc.)
-        this.nutrients = this.createField(); // Glucose, amino acids, etc.
-        this.oxygen = this.createField(); // O2
-        this.co2 = this.createField(); // CO2
-        this.waste = this.createField(); // Metabolic waste products
-        this.pH = this.createField(); // NEW: pH gradient (7.0 = neutral)
-        
-        // NEW: Signaling molecule field for cell communication
-        // FUTURE IMPROVEMENT: Multiple signal types (growth factors, cytokines, chemokines)
-        // FUTURE IMPROVEMENT: Signal degradation by proteases
-        // FUTURE IMPROVEMENT: Signal binding to ECM for localized effects
-        // FUTURE IMPROVEMENT: Morphogen gradients for pattern formation
+        // Chemical gradient fields
+        this.nutrients = this.createField();
+        this.oxygen = this.createField();
+        this.co2 = this.createField();
+        this.waste = this.createField();
+        this.pH = this.createField();
         this.signalingMolecules = this.createField();
+        
+        // NEW: Environmental toxins
+        this.toxins = this.createField();
         
         this.initializeChemicals();
         
-        // NEW: Event logging system
+        // NEW: Periodically add toxin zones
+        this.toxinSpawnTimer = 0;
+        
+        // Event logging system
         this.events = [];
         this.simulationTime = 0;
     }
@@ -66,26 +63,16 @@ export class Environment {
     }
     
     initializeChemicals() {
-        // Initialize with base concentrations (in mM - millimolar)
-        // FUTURE IMPROVEMENT: Use realistic concentration ranges from cell biology
-        
-        // Nutrients (glucose): 5-10 mM (normal blood glucose)
+        // Initialize with base concentrations
         this.fillField(this.nutrients, 5 + Math.random() * 5);
-        
-        // Oxygen: ~0.2 mM (dissolved O2 at sea level)
         this.fillField(this.oxygen, 0.2);
-        
-        // CO2: ~1.2 mM (dissolved CO2 in equilibrium)
         this.fillField(this.co2, 1.2);
-        
-        // Waste: initially zero
         this.fillField(this.waste, 0);
-        
-        // NEW: pH - slightly alkaline (7.2-7.4 for most biological fluids)
         this.fillField(this.pH, 7.3);
-        
-        // NEW: Signaling molecules - initially zero
         this.fillField(this.signalingMolecules, 0);
+        
+        // NEW: Start with no toxins
+        this.fillField(this.toxins, 0);
     }
     
     fillField(field, value) {
@@ -217,6 +204,7 @@ export class Environment {
     
     update(dt) {
         this.simulationTime += dt;
+        this.toxinSpawnTimer += dt;
         
         // Update all organisms
         for (let i = this.organisms.length - 1; i >= 0; i--) {
@@ -224,37 +212,82 @@ export class Environment {
             organism.update(dt);
             this.updateOrganismGrid(organism);
             
-            // Remove dead organisms
-            // FUTURE IMPROVEMENT: Dead organisms should become nutrient sources (decomposition)
+            // NEW: Toxin damage
+            this.applyToxinDamage(organism, dt);
+            
             if (organism.isDead) {
                 this.removeOrganism(organism);
             }
         }
         
         // Simulate chemical diffusion and replenishment
-        // FUTURE IMPROVEMENT: Use proper Fick's laws of diffusion with accurate diffusion coefficients
         this.diffuseChemicals(dt);
         this.replenishNutrients(dt);
-        
-        // NEW: pH buffering and regulation
         this.regulatepH(dt);
+        
+        // NEW: Spawn toxin zones occasionally
+        if (this.toxinSpawnTimer > 30) {
+            this.spawnToxinZone();
+            this.toxinSpawnTimer = 0;
+        }
+        
+        // NEW: Toxins degrade over time
+        this.degradeToxins(dt);
+    }
+    
+    // NEW: Apply damage from environmental toxins
+    applyToxinDamage(organism, dt) {
+        const toxinLevel = this.getFieldValue(this.toxins, organism.x, organism.y);
+        
+        if (toxinLevel > 0.1) {
+            // Toxins damage all cells
+            for (const cell of organism.cells) {
+                cell.rosLevel += toxinLevel * 5 * dt;
+                cell.stressLevel += toxinLevel * 3 * dt;
+            }
+            
+            organism.energy -= toxinLevel * 10 * dt;
+        }
+    }
+    
+    // NEW: Spawn toxin zones as environmental challenges
+    spawnToxinZone() {
+        const x = Math.random() * this.width;
+        const y = Math.random() * this.height;
+        const radius = 100 + Math.random() * 100;
+        
+        // Create toxin gradient
+        for (let angle = 0; angle < Math.PI * 2; angle += 0.2) {
+            for (let r = 0; r < radius; r += 20) {
+                const tx = x + Math.cos(angle) * r;
+                const ty = y + Math.sin(angle) * r;
+                const intensity = 3 * (1 - r / radius);
+                this.modifyFieldValue(this.toxins, tx, ty, intensity);
+            }
+        }
+        
+        this.logEvent('stress', 'Toxin zone appeared in environment');
+    }
+    
+    // NEW: Toxins naturally degrade
+    degradeToxins(dt) {
+        const degradationRate = 0.03 * dt;
+        for (let i = 0; i < this.toxins.data.length; i++) {
+            this.toxins.data[i] *= (1 - degradationRate);
+        }
     }
     
     diffuseChemicals(dt) {
-        // Simple diffusion simulation
-        // FUTURE IMPROVEMENT: Implement Crank-Nicolson or other stable diffusion schemes
         const diffusionRate = 0.1 * dt;
         
         this.diffuseField(this.nutrients, diffusionRate * 0.5);
-        this.diffuseField(this.oxygen, diffusionRate * 2.0); // O2 diffuses faster (smaller molecule)
+        this.diffuseField(this.oxygen, diffusionRate * 2.0);
         this.diffuseField(this.co2, diffusionRate * 1.8);
         this.diffuseField(this.waste, diffusionRate * 0.3);
-        this.diffuseField(this.pH, diffusionRate * 0.2); // NEW: pH diffusion
+        this.diffuseField(this.pH, diffusionRate * 0.2);
+        this.diffuseField(this.signalingMolecules, diffusionRate * 1.5);
+        this.diffuseField(this.toxins, diffusionRate * 0.4); // NEW: Toxin diffusion
         
-        // NEW: Signaling molecules diffuse and degrade
-        // FUTURE IMPROVEMENT: Different diffusion rates for different molecule sizes
-        // FUTURE IMPROVEMENT: ECM binding affects diffusion
-        this.diffuseField(this.signalingMolecules, diffusionRate * 1.5); // Fast diffusion
         this.degradeSignals(dt);
     }
     

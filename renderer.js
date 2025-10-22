@@ -215,9 +215,6 @@ export class Renderer {
     
     renderChemicalField() {
         // Render nutrient field as subtle background
-        // FUTURE IMPROVEMENT: Multiple layers for different chemicals
-        // FUTURE IMPROVEMENT: WebGL for performance
-        
         const field = this.environment.nutrients;
         const ctx = this.ctx;
         
@@ -238,22 +235,74 @@ export class Renderer {
             }
         }
         
+        // NEW: Render toxin zones as red overlay
+        const toxins = this.environment.toxins;
+        ctx.globalAlpha = 0.3;
+        
+        for (let y = 0; y < toxins.height; y++) {
+            for (let x = 0; x < toxins.width; x++) {
+                const value = toxins.data[y * toxins.width + x];
+                if (value > 0.1) {
+                    const intensity = Math.min(255, value * 50);
+                    ctx.fillStyle = `rgb(${intensity}, 0, 0)`;
+                    ctx.fillRect(
+                        x * toxins.resolution,
+                        y * toxins.resolution,
+                        toxins.resolution,
+                        toxins.resolution
+                    );
+                }
+            }
+        }
+        
         ctx.globalAlpha = 1.0;
     }
     
     renderOrganism(organism) {
         const ctx = this.ctx;
         
+        // NEW: Show hunting target line
+        if (organism.huntingTarget && !organism.huntingTarget.isDead) {
+            ctx.globalAlpha = 0.4;
+            ctx.strokeStyle = 'rgba(255, 100, 100, 0.6)';
+            ctx.lineWidth = 1 / this.zoomLevel;
+            ctx.setLineDash([5 / this.zoomLevel, 5 / this.zoomLevel]);
+            ctx.beginPath();
+            ctx.moveTo(organism.x, organism.y);
+            ctx.lineTo(organism.huntingTarget.x, organism.huntingTarget.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.globalAlpha = 1.0;
+        }
+        
+        // NEW: Show symbiotic connections
+        if (organism.symbioticPartners.length > 0 && this.zoomLevel > 0.5) {
+            ctx.globalAlpha = 0.3;
+            ctx.strokeStyle = 'rgba(100, 255, 100, 0.5)';
+            ctx.lineWidth = 1.5 / this.zoomLevel;
+            ctx.setLineDash([3 / this.zoomLevel, 3 / this.zoomLevel]);
+            
+            for (const partner of organism.symbioticPartners) {
+                if (!partner.isDead) {
+                    ctx.beginPath();
+                    ctx.moveTo(organism.x, organism.y);
+                    ctx.lineTo(partner.x, partner.y);
+                    ctx.stroke();
+                }
+            }
+            
+            ctx.setLineDash([]);
+            ctx.globalAlpha = 1.0;
+        }
+        
         // NEW: Draw organism boundary for multicellular organisms
         if (organism.cells.length > 1) {
-            // Calculate bounding circle
             let maxDist = 0;
             for (const cell of organism.cells) {
                 const dist = Math.sqrt(cell.relX * cell.relX + cell.relY * cell.relY) + cell.radius;
                 maxDist = Math.max(maxDist, dist);
             }
             
-            // Draw soft boundary glow
             ctx.globalAlpha = 0.15;
             ctx.beginPath();
             ctx.arc(organism.x, organism.y, maxDist * 1.1, 0, Math.PI * 2);
@@ -506,7 +555,7 @@ export class Renderer {
             }
         }
         
-        // Energy indicator
+        // Energy indicator with reserves
         if (this.zoomLevel > 0.5) {
             ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
             ctx.font = `${12 / this.zoomLevel}px monospace`;
@@ -516,6 +565,19 @@ export class Renderer {
                 organism.x,
                 organism.y - organism.radius - 5
             );
+            
+            // NEW: Show energy reserves bar if present
+            if (organism.energyReserves > 0) {
+                const barWidth = organism.radius * 2;
+                const barHeight = 3 / this.zoomLevel;
+                const reserveRatio = organism.energyReserves / organism.maxEnergyReserves;
+                
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.fillRect(organism.x - barWidth / 2, organism.y - organism.radius - 12, barWidth, barHeight);
+                
+                ctx.fillStyle = 'rgba(255, 200, 50, 0.8)';
+                ctx.fillRect(organism.x - barWidth / 2, organism.y - organism.radius - 12, barWidth * reserveRatio, barHeight);
+            }
         }
     }
     
