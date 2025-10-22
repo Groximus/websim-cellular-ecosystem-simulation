@@ -228,6 +228,26 @@ export class Renderer {
     renderOrganism(organism) {
         const ctx = this.ctx;
         
+        // NEW: Draw ECM (extracellular matrix) for multicellular organisms
+        if (organism.cells.length > 1) {
+            // Draw ECM as a web-like structure
+            for (const cell of organism.cells) {
+                if (cell.ecmAround > 2) {
+                    const x = organism.x + cell.relX;
+                    const y = organism.y + cell.relY;
+                    
+                    // ECM appears as a translucent blue-ish halo
+                    const ecmRadius = cell.radius * (1.3 + cell.ecmAround * 0.02);
+                    ctx.globalAlpha = Math.min(0.3, cell.ecmAround * 0.01);
+                    ctx.beginPath();
+                    ctx.arc(x, y, ecmRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(100, 150, 255, 0.2)';
+                    ctx.fill();
+                    ctx.globalAlpha = 1.0;
+                }
+            }
+        }
+        
         // NEW: Draw cell connections in multicellular organisms
         if (organism.cells.length > 1) {
             ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
@@ -283,7 +303,7 @@ export class Renderer {
             ctx.beginPath();
             ctx.arc(x, y, cell.radius, 0, Math.PI * 2);
             
-            // Color based on type and energy
+            // NEW: Color based on differentiation role
             if (organism.type === 'photosynthetic') {
                 const greenness = Math.min(255, organism.energy * 2);
                 ctx.fillStyle = `rgba(0, ${greenness}, 50, 0.8)`;
@@ -295,7 +315,40 @@ export class Renderer {
                 ctx.fillStyle = `rgba(${redness}, 100, 100, 0.8)`;
             }
             
+            // NEW: Modify color based on cell role
+            if (cell.cellRole === 'protective' && cell.differentiationLevel > 0.2) {
+                // Protective cells are darker (more pigmented)
+                ctx.fillStyle = ctx.fillStyle.replace('0.8)', '0.9)');
+            } else if (cell.cellRole === 'metabolic' && cell.differentiationLevel > 0.2) {
+                // Metabolic cells are brighter (more active)
+                const currentColor = ctx.fillStyle;
+                const brightness = 1.2;
+                ctx.fillStyle = currentColor.replace(/rgba\((\d+),\s*(\d+),/, 
+                    (match, r, g) => `rgba(${Math.min(255, r * brightness)}, ${Math.min(255, g * brightness)},`);
+            }
+            
             ctx.fill();
+            
+            // NEW: Stress indicator - yellow glow for stressed cells
+            if (cell.stressLevel > 20 && this.zoomLevel > 0.5) {
+                ctx.globalAlpha = Math.min(0.5, cell.stressLevel / 50);
+                ctx.beginPath();
+                ctx.arc(x, y, cell.radius * 1.3, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 0, 0.3)';
+                ctx.fill();
+                ctx.globalAlpha = 1.0;
+            }
+            
+            // NEW: HSP indicator - blue shimmer for protected cells
+            if (cell.heatShockProteins > 40 && this.zoomLevel > 0.5) {
+                ctx.globalAlpha = 0.3;
+                ctx.beginPath();
+                ctx.arc(x, y, cell.radius * 1.1, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(100, 200, 255, 0.6)';
+                ctx.lineWidth = 2 / this.zoomLevel;
+                ctx.stroke();
+                ctx.globalAlpha = 1.0;
+            }
             
             // NEW: Membrane health and electrical activity indicator
             const healthRatio = cell.membraneIntegrity;
@@ -333,6 +386,22 @@ export class Renderer {
                 ctx.fillStyle = 'rgba(255, 100, 0, 0.5)';
                 ctx.fill();
                 ctx.globalAlpha = 1.0;
+            }
+            
+            // NEW: Show differentiation marker
+            if (this.zoomLevel > 0.8 && cell.differentiationLevel > 0.2) {
+                const roleSymbols = {
+                    'protective': 'P',
+                    'metabolic': 'M',
+                    'structural': 'S'
+                };
+                
+                if (roleSymbols[cell.cellRole]) {
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+                    ctx.font = `${8 / this.zoomLevel}px monospace`;
+                    ctx.textAlign = 'center';
+                    ctx.fillText(roleSymbols[cell.cellRole], x, y + 2);
+                }
             }
         }
         

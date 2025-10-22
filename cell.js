@@ -78,6 +78,24 @@ export class Cell {
         // FUTURE IMPROVEMENT: Selectin-based cell rolling and adhesion
         // FUTURE IMPROVEMENT: Chemokine gradients for cell migration
         // FUTURE IMPROVEMENT: Exosome-mediated communication
+        
+        // NEW: Extracellular Matrix (ECM) properties
+        this.ecmProduction = 0; // Rate of ECM secretion
+        this.ecmAround = 0; // ECM density around this cell
+        this.integrinBinding = 0.5; // Strength of ECM attachment
+        
+        // NEW: Stress response system
+        this.stressLevel = 0; // Accumulated cellular stress
+        this.heatShockProteins = 20; // Protective proteins (HSPs)
+        this.stressResistance = 1.0; // Multiplier for stress tolerance
+        
+        // NEW: Cell differentiation state
+        this.differentiationLevel = 0; // 0 = stem-like, 1 = fully differentiated
+        this.cellRole = 'general'; // 'general', 'structural', 'metabolic', 'protective'
+        
+        // FUTURE IMPROVEMENT: Stem cell markers and pluripotency factors
+        // FUTURE IMPROVEMENT: Transcription factor networks
+        // FUTURE IMPROVEMENT: Epigenetic modifications
     }
     
     createOrganelles(type) {
@@ -120,6 +138,15 @@ export class Cell {
         
         // NEW: ROS production and damage
         this.handleOxidativeStress(dt);
+        
+        // NEW: Stress response and cellular adaptation
+        this.handleStressResponse(dt, environment, orgX, orgY);
+        
+        // NEW: ECM production and maintenance
+        this.produceECM(dt, organism);
+        
+        // NEW: Cell differentiation in multicellular organisms
+        this.updateDifferentiation(dt, organism);
         
         // Membrane maintenance and damage
         // IMPROVEMENT: Membrane repair mechanisms
@@ -165,6 +192,201 @@ export class Cell {
         // FUTURE IMPROVEMENT: Bacterial quorum sensing with autoinducers
     }
     
+    // NEW: Comprehensive stress response system
+    handleStressResponse(dt, environment, x, y) {
+        // Calculate various stress sources
+        let environmentalStress = 0;
+        
+        // Temperature stress (optimal around 37°C)
+        if (environment) {
+            const tempDeviation = Math.abs(environment.temperature - 37);
+            environmentalStress += tempDeviation * 0.5;
+            
+            // pH stress (optimal 7.2-7.4)
+            const pH = environment.getFieldValue(environment.pH, x, y);
+            const pHDeviation = Math.abs(pH - 7.3);
+            environmentalStress += pHDeviation * 2;
+        }
+        
+        // Oxidative stress
+        environmentalStress += this.rosLevel * 0.3;
+        
+        // Nutrient stress
+        if (this.atp < 30) {
+            environmentalStress += (30 - this.atp) * 0.2;
+        }
+        
+        // Membrane damage stress
+        if (this.membraneIntegrity < 0.7) {
+            environmentalStress += (0.7 - this.membraneIntegrity) * 10;
+        }
+        
+        // Accumulate stress
+        this.stressLevel += environmentalStress * dt;
+        
+        // Stress naturally decays if conditions improve
+        this.stressLevel *= Math.pow(0.95, dt);
+        
+        // Heat Shock Protein (HSP) response
+        if (this.stressLevel > 10 && this.atp > 10) {
+            // Upregulate HSPs (costs ATP)
+            const hspProduction = Math.min(5 * dt, this.atp * 0.1);
+            this.heatShockProteins += hspProduction;
+            this.atp -= hspProduction * 0.5;
+        }
+        
+        // HSPs protect against damage
+        if (this.heatShockProteins > 20) {
+            // HSPs reduce oxidative damage
+            this.oxidativeDamage -= this.heatShockProteins * 0.01 * dt;
+            
+            // HSPs help refold damaged proteins
+            if (this.membraneIntegrity < 1.0) {
+                this.membraneIntegrity += this.heatShockProteins * 0.0005 * dt;
+            }
+            
+            // Increase stress resistance
+            this.stressResistance = 1.0 + (this.heatShockProteins - 20) * 0.02;
+        }
+        
+        // HSPs degrade naturally
+        this.heatShockProteins *= Math.pow(0.98, dt);
+        
+        // High chronic stress triggers apoptosis
+        if (this.stressLevel > 50 / this.stressResistance) {
+            this.apoptoticSignals += this.stressLevel * 0.1 * dt;
+        }
+        
+        // Clamp values
+        this.stressLevel = Math.max(0, this.stressLevel);
+        this.heatShockProteins = Math.max(0, Math.min(100, this.heatShockProteins));
+        this.stressResistance = Math.max(1.0, Math.min(3.0, this.stressResistance));
+    }
+    
+    // NEW: Extracellular matrix production and binding
+    produceECM(dt, organism) {
+        if (!organism || organism.cells.length < 2) return;
+        
+        // Only produce ECM if in multicellular organism and healthy
+        if (this.atp > 40 && this.membraneIntegrity > 0.6 && !this.isApoptotic) {
+            // ECM production costs ATP and requires glucose
+            if (this.glucose > 0.5) {
+                const productionRate = 0.5 * dt;
+                this.ecmProduction += productionRate;
+                this.atp -= productionRate * 2;
+                this.glucose -= productionRate * 0.1;
+                
+                // Share ECM with nearby cells
+                this.ecmAround += productionRate * 2;
+            }
+        }
+        
+        // ECM degrades naturally (matrix metalloproteinases)
+        this.ecmAround *= Math.pow(0.98, dt);
+        
+        // ECM enhances adhesion
+        const ecmBonus = Math.min(0.3, this.ecmAround * 0.01);
+        this.adhesionStrength = Math.min(1.0, this.adhesionStrength + ecmBonus);
+        
+        // ECM provides structural support (reduces membrane damage)
+        if (this.ecmAround > 5) {
+            const protection = Math.min(0.01, this.ecmAround * 0.0002) * dt;
+            this.membraneIntegrity = Math.min(1.0, this.membraneIntegrity + protection);
+        }
+        
+        // Distribute ECM to neighbors through gap junctions
+        const maxDistance = this.radius * 2.5;
+        for (const otherCell of organism.cells) {
+            if (otherCell === this) continue;
+            
+            const dx = otherCell.relX - this.relX;
+            const dy = otherCell.relY - this.relY;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            
+            if (dist < maxDistance) {
+                // Share ECM
+                const ecmFlux = (this.ecmAround - otherCell.ecmAround) * 0.05 * dt;
+                this.ecmAround -= ecmFlux;
+                otherCell.ecmAround += ecmFlux;
+            }
+        }
+        
+        // Clamp values
+        this.ecmProduction = Math.max(0, this.ecmProduction);
+        this.ecmAround = Math.max(0, Math.min(50, this.ecmAround));
+    }
+    
+    // NEW: Cell differentiation in multicellular organisms
+    updateDifferentiation(dt, organism) {
+        if (!organism || organism.cells.length < 3) return;
+        
+        // Cells differentiate based on their position and signals
+        const centerDist = Math.sqrt(this.relX * this.relX + this.relY * this.relY);
+        const isPeripheral = centerDist > organism.radius * 0.6;
+        
+        // Differentiation is influenced by:
+        // 1. Position (center vs edge)
+        // 2. Neighbor signals
+        // 3. Stress levels
+        // 4. Age in organism
+        
+        if (organism.cells.length >= 4) {
+            // Peripheral cells become protective (like epithelial cells)
+            if (isPeripheral && this.cellRole === 'general') {
+                this.cellRole = 'protective';
+                this.differentiationLevel = 0.3;
+            }
+            
+            // Central cells become metabolic (like liver cells)
+            if (!isPeripheral && this.cellRole === 'general' && this.atp > 60) {
+                this.cellRole = 'metabolic';
+                this.differentiationLevel = 0.3;
+            }
+        }
+        
+        // Gradually increase differentiation
+        if (this.cellRole !== 'general') {
+            this.differentiationLevel += 0.01 * dt;
+            this.differentiationLevel = Math.min(1.0, this.differentiationLevel);
+        }
+        
+        // Role-specific modifications
+        if (this.cellRole === 'protective') {
+            // Protective cells have stronger membranes
+            if (this.membraneIntegrity < 0.9 && this.atp > 30) {
+                this.membraneIntegrity += 0.005 * dt * this.differentiationLevel;
+                this.atp -= 0.3 * dt;
+            }
+            
+            // Produce more ECM
+            this.ecmProduction += 0.1 * dt * this.differentiationLevel;
+            
+        } else if (this.cellRole === 'metabolic') {
+            // Metabolic cells are better at energy production
+            if (this.glucose > 0.1 && this.oxygen > 0.01) {
+                const bonus = 5 * dt * this.differentiationLevel;
+                this.atp += bonus;
+            }
+            
+            // More mitochondria
+            this.organelles.mitochondria += 0.5 * dt * this.differentiationLevel;
+            
+        } else if (this.cellRole === 'structural') {
+            // Structural cells produce lots of ECM and resist compression
+            this.ecmProduction += 0.2 * dt * this.differentiationLevel;
+            this.adhesionStrength = Math.min(1.0, this.adhesionStrength + 0.01 * dt);
+        }
+        
+        // Specialized cells are more vulnerable to dedifferentiation under stress
+        if (this.stressLevel > 30 && this.differentiationLevel > 0.1) {
+            this.differentiationLevel -= 0.02 * dt;
+            // May revert to general role if stress is severe
+            if (this.differentiationLevel < 0.1 && this.stressLevel > 50) {
+                this.cellRole = 'general';
+            }
+        }
+    }
+    
     // Gap junctions allow direct sharing of small molecules (ATP, ions, cAMP)
     gapJunctionCommunication(dt, organism) {
         // Find neighboring cells (within close proximity)
@@ -193,6 +415,15 @@ export class Cell {
                 this.intracellularNa -= ionFlux;
                 otherCell.intracellularNa += ionFlux;
                 
+                // NEW: Share stress signals and HSPs
+                const stressFlux = (this.stressLevel - otherCell.stressLevel) * 0.03 * dt;
+                this.stressLevel -= stressFlux;
+                otherCell.stressLevel += stressFlux;
+                
+                const hspFlux = (this.heatShockProteins - otherCell.heatShockProteins) * 0.02 * dt;
+                this.heatShockProteins -= hspFlux;
+                otherCell.heatShockProteins += hspFlux;
+                
                 // FUTURE IMPROVEMENT: Share cAMP for coordinated signaling
                 // FUTURE IMPROVEMENT: Share Ca2+ for synchronized activity
                 // FUTURE IMPROVEMENT: Share IP3 for calcium wave propagation
@@ -209,6 +440,12 @@ export class Cell {
         } else if (this.isApoptotic || this.oxidativeDamage > 40) {
             // Stressed/dying cells release danger signals
             this.signalingMolecules += 5 * dt; // Strong signal
+        }
+        
+        // NEW: Differentiated cells release specialized signals
+        if (this.cellRole === 'metabolic' && this.atp > 100) {
+            // Metabolic cells signal high energy availability
+            this.signalingMolecules += 3 * dt;
         }
         
         // Signaling molecules diffuse and degrade
@@ -252,14 +489,22 @@ export class Cell {
             this.apoptoticSignals += totalStressSignal * 0.5; // Consider apoptosis if neighbors dying
         }
         
-        // Quorum sensing - high density triggers different behaviors
-        // FUTURE IMPROVEMENT: Biofilm formation at high density
-        // FUTURE IMPROVEMENT: Coordinated gene expression changes
-        // FUTURE IMPROVEMENT: Differentiation signals based on position
+        // NEW: Quorum sensing - coordinated behavior at high density
         if (neighborCount > organism.genome.maxCells * 0.7) {
             this.contactInhibited = true;
             // High density: reduce growth signals
             this.receptors.growthFactors *= 0.95;
+            
+            // NEW: High density triggers collective responses
+            // Cells synchronize their activity
+            if (Math.random() < 0.1 * dt) {
+                // Coordinate stress response
+                if (totalStressSignal > 5) {
+                    // All cells boost antioxidants together
+                    this.antioxidants += 2 * dt;
+                    this.atp -= 1 * dt;
+                }
+            }
         } else {
             this.contactInhibited = false;
             // Low density: restore sensitivity
