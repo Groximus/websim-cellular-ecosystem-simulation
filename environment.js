@@ -163,9 +163,9 @@ export class Environment {
                 this.modifyFieldValue(this.waste, x, y, nutrientRelease * 0.2);
             }
             
-            // NEW: Create decomposition particle effects
-            if (this.renderer && organism.cells.length > 1) {
-                for (let i = 0; i < 5; i++) {
+            // NEW: Create decomposition particle effects (greatly reduced)
+            if (this.renderer && organism.cells.length > 1 && Math.random() < 0.3) { // Reduced frequency
+                for (let i = 0; i < 2; i++) { // Reduced from 5
                     const angle = Math.random() * Math.PI * 2;
                     const speed = 5 + Math.random() * 10;
                     this.renderer.addParticle(
