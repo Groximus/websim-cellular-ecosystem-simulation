@@ -288,7 +288,7 @@ export class Renderer {
     // NEW: Calculate smooth outline around organism's cells using field-based approach
     calculateMembraneOutline(organism) {
         const points = [];
-        const sampleCount = Math.min(48, 16 + organism.cells.length * 6); // More samples for better adaptation
+        const sampleCount = Math.min(64, 24 + organism.cells.length * 8); // More samples for complex shapes
         
         // For single cell, just create circle
         if (organism.cells.length === 1) {
@@ -304,67 +304,90 @@ export class Renderer {
             return points;
         }
         
-        // For multicellular, use field-based approach
-        // Each cell contributes to a potential field, membrane is the isoline
-        const membraneThreshold = 1.0; // Field strength at membrane boundary
-        const searchRadius = organism.radius * 2.5;
+        // For multicellular, use proper metaball field approach
+        // Metaballs: field(p) = Σ(r_i / distance_i)^2, membrane at threshold
+        const membraneThreshold = 0.5; // Critical field strength for membrane boundary
         
-        // Sample points in a circle and find where field crosses threshold
+        // Calculate center of mass and max extent
+        let centerX = 0, centerY = 0;
+        for (const cell of organism.cells) {
+            centerX += cell.relX;
+            centerY += cell.relY;
+        }
+        centerX /= organism.cells.length;
+        centerY /= organism.cells.length;
+        
+        // Find maximum extent to set search bounds
+        let maxExtent = 0;
+        for (const cell of organism.cells) {
+            const dist = Math.sqrt(
+                Math.pow(cell.relX - centerX, 2) + 
+                Math.pow(cell.relY - centerY, 2)
+            ) + cell.radius * 2;
+            maxExtent = Math.max(maxExtent, dist);
+        }
+        
+        // Sample points around the organism
         for (let i = 0; i < sampleCount; i++) {
             const angle = (i / sampleCount) * Math.PI * 2;
             const direction = { x: Math.cos(angle), y: Math.sin(angle) };
             
-            // Binary search along this ray to find membrane boundary
+            // Binary search to find membrane boundary
             let minDist = 0;
-            let maxDist = searchRadius;
-            let membranePoint = null;
+            let maxDist = maxExtent * 1.8;
+            let bestDist = maxDist;
             
-            for (let iteration = 0; iteration < 8; iteration++) {
+            // More iterations for better accuracy
+            for (let iteration = 0; iteration < 15; iteration++) {
                 const testDist = (minDist + maxDist) / 2;
-                const testX = organism.x + direction.x * testDist;
-                const testY = organism.y + direction.y * testDist;
+                const testX = organism.x + centerX + direction.x * testDist;
+                const testY = organism.y + centerY + direction.y * testDist;
                 
-                // Calculate field strength at test point
+                // Calculate metaball field: sum of (r/d)^2 for all cells
                 let fieldStrength = 0;
                 for (const cell of organism.cells) {
                     const cellX = organism.x + cell.relX;
                     const cellY = organism.y + cell.relY;
                     const dx = testX - cellX;
                     const dy = testY - cellY;
-                    const distToCell = Math.sqrt(dx * dx + dy * dy);
+                    const distance = Math.sqrt(dx * dx + dy * dy);
                     
-                    // Each cell contributes inversely with distance
-                    // Field strength = radius / distance (metaball-like)
-                    const influence = (cell.radius * 1.3) / Math.max(distToCell, 0.1);
+                    // Avoid division by zero
+                    if (distance < 0.1) {
+                        fieldStrength = 10; // Inside cell
+                        break;
+                    }
+                    
+                    // Metaball contribution: (radius/distance)^2
+                    // Each cell projects a field that falls off with distance
+                    const influence = Math.pow(cell.radius * 1.3 / distance, 2);
                     fieldStrength += influence;
                 }
                 
-                // Check if we crossed the threshold
+                // Search for the point where field strength equals threshold
                 if (fieldStrength > membraneThreshold) {
-                    maxDist = testDist; // Too far in
+                    maxDist = testDist; // Inside membrane, move out
                 } else {
-                    minDist = testDist; // Too far out
+                    minDist = testDist; // Outside membrane, move in
                 }
                 
-                if (iteration === 7) {
-                    membranePoint = {
-                        x: organism.x + direction.x * testDist,
-                        y: organism.y + direction.y * testDist
-                    };
-                }
+                bestDist = testDist;
             }
             
-            if (membranePoint) {
-                points.push(membranePoint);
-            }
+            points.push({
+                x: organism.x + centerX + direction.x * bestDist,
+                y: organism.y + centerY + direction.y * bestDist
+            });
         }
         
-        // Smooth the points more aggressively for organic appearance
+        // Smooth the points for organic appearance
         return this.smoothMembranePoints(points, 3);
     }
     
     // NEW: Smooth membrane points for organic appearance
     smoothMembranePoints(points, iterations) {
+        if (points.length < 3) return points;
+        
         let smoothed = [...points];
         
         for (let iter = 0; iter < iterations; iter++) {
@@ -375,10 +398,10 @@ export class Renderer {
                 const current = smoothed[i];
                 const next = smoothed[(i + 1) % smoothed.length];
                 
-                // Average with neighbors
+                // Weighted average with more weight on current point to preserve shape
                 newPoints.push({
-                    x: (prev.x + current.x * 2 + next.x) / 4,
-                    y: (prev.y + current.y * 2 + next.y) / 4
+                    x: (prev.x + current.x * 4 + next.x) / 6,
+                    y: (prev.y + current.y * 4 + next.y) / 6
                 });
             }
             
