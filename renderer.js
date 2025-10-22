@@ -28,6 +28,10 @@ export class Renderer {
         // NEW: Performance optimization
         this.lastFrameTime = performance.now();
         this.fps = 60;
+        
+        // NEW: Gradient flow visualization
+        this.showFlowArrows = false;
+        this.flowArrowTimer = 0;
     }
     
     screenToWorld(screenX, screenY) {
@@ -212,6 +216,9 @@ export class Renderer {
         // Update smooth camera
         this.updateCamera();
         
+        // Update flow arrow timer
+        this.flowArrowTimer += dt;
+        
         // Clear
         ctx.fillStyle = '#000';
         ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
@@ -237,6 +244,14 @@ export class Renderer {
         } else if (this.visualizationMode === 'energy') {
             this.renderEnergyVisualization();
         }
+        
+        // NEW: Render gradient flow arrows if enabled
+        if (this.showFlowArrows && this.zoomLevel > 0.4) {
+            this.renderGradientFlows();
+        }
+        
+        // NEW: Render toxin warnings
+        this.renderToxinWarnings();
         
         // Render organisms (with culling)
         for (const organism of this.environment.organisms) {
@@ -342,6 +357,109 @@ export class Renderer {
         ctx.globalAlpha = 1.0;
     }
     
+    // NEW: Render gradient flow arrows
+    renderGradientFlows() {
+        const ctx = this.ctx;
+        const field = this.visualizationMode === 'oxygen' ? this.environment.oxygen : this.environment.nutrients;
+        const spacing = field.resolution * 3;
+        const arrowPhase = (this.flowArrowTimer * 2) % 1;
+        
+        ctx.globalAlpha = 0.4;
+        
+        for (let y = 0; y < field.height; y += 3) {
+            for (let x = 0; x < field.width; x += 3) {
+                const worldX = x * field.resolution + field.resolution / 2;
+                const worldY = y * field.resolution + field.resolution / 2;
+                
+                // Calculate gradient
+                const center = field.data[y * field.width + x];
+                const right = x < field.width - 1 ? field.data[y * field.width + (x + 1)] : center;
+                const down = y < field.height - 1 ? field.data[(y + 1) * field.width + x] : center;
+                
+                const gradX = (right - center) / field.resolution;
+                const gradY = (down - center) / field.resolution;
+                const gradMag = Math.sqrt(gradX * gradX + gradY * gradY);
+                
+                if (gradMag > 0.01) {
+                    const arrowLen = Math.min(20, gradMag * 100);
+                    const angle = Math.atan2(gradY, gradX);
+                    
+                    // Animated arrow
+                    const offset = arrowPhase * arrowLen * 0.5;
+                    const startX = worldX + Math.cos(angle) * offset;
+                    const startY = worldY + Math.sin(angle) * offset;
+                    const endX = startX + Math.cos(angle) * arrowLen * 0.5;
+                    const endY = startY + Math.sin(angle) * arrowLen * 0.5;
+                    
+                    ctx.strokeStyle = this.visualizationMode === 'oxygen' ? 
+                        'rgba(0, 255, 255, 0.6)' : 'rgba(0, 255, 0, 0.6)';
+                    ctx.lineWidth = 1 / this.zoomLevel;
+                    ctx.beginPath();
+                    ctx.moveTo(startX, startY);
+                    ctx.lineTo(endX, endY);
+                    ctx.stroke();
+                    
+                    // Arrow head
+                    const headLen = 3 / this.zoomLevel;
+                    const headAngle = Math.PI / 6;
+                    ctx.beginPath();
+                    ctx.moveTo(endX, endY);
+                    ctx.lineTo(
+                        endX - headLen * Math.cos(angle - headAngle),
+                        endY - headLen * Math.sin(angle - headAngle)
+                    );
+                    ctx.moveTo(endX, endY);
+                    ctx.lineTo(
+                        endX - headLen * Math.cos(angle + headAngle),
+                        endY - headLen * Math.sin(angle + headAngle)
+                    );
+                    ctx.stroke();
+                }
+            }
+        }
+        
+        ctx.globalAlpha = 1.0;
+    }
+    
+    // NEW: Render warning indicators for toxin zones
+    renderToxinWarnings() {
+        const ctx = this.ctx;
+        const field = this.environment.toxins;
+        const pulsePhase = Math.sin(Date.now() / 300) * 0.5 + 0.5;
+        
+        ctx.globalAlpha = 0.3 + pulsePhase * 0.3;
+        
+        for (let y = 0; y < field.height; y++) {
+            for (let x = 0; x < field.width; x++) {
+                const value = field.data[y * field.width + x];
+                
+                if (value > 0.5) {
+                    const worldX = x * field.resolution + field.resolution / 2;
+                    const worldY = y * field.resolution + field.resolution / 2;
+                    
+                    // Pulsing warning circle
+                    const radius = (field.resolution / 2) * (1 + pulsePhase * 0.3);
+                    ctx.strokeStyle = `rgba(255, ${Math.floor(100 * (1 - value))}, 0, 0.8)`;
+                    ctx.lineWidth = 2 / this.zoomLevel;
+                    ctx.beginPath();
+                    ctx.arc(worldX, worldY, radius, 0, Math.PI * 2);
+                    ctx.stroke();
+                    
+                    // Warning symbol for high toxin areas
+                    if (value > 2 && this.zoomLevel > 0.5) {
+                        ctx.fillStyle = 'rgba(255, 200, 0, 0.9)';
+                        ctx.font = `${16 / this.zoomLevel}px monospace`;
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText('⚠', worldX, worldY);
+                    }
+                }
+            }
+        }
+        
+        ctx.globalAlpha = 1.0;
+    }
+    
     renderMinimap() {
         const ctx = this.ctx;
         const size = this.minimapSize;
@@ -360,14 +478,59 @@ export class Renderer {
         const scaleX = size / this.environment.width;
         const scaleY = size / this.environment.height;
         
+        // NEW: Draw toxin zones
+        const toxinField = this.environment.toxins;
+        for (let ty = 0; ty < toxinField.height; ty += 2) {
+            for (let tx = 0; tx < toxinField.width; tx += 2) {
+                const value = toxinField.data[ty * toxinField.width + tx];
+                if (value > 0.5) {
+                    const worldX = tx * toxinField.resolution;
+                    const worldY = ty * toxinField.resolution;
+                    const px = x + worldX * scaleX;
+                    const py = y + worldY * scaleY;
+                    
+                    ctx.fillStyle = `rgba(255, 50, 0, ${Math.min(0.7, value / 3)})`;
+                    ctx.fillRect(px - 1, py - 1, 3, 3);
+                }
+            }
+        }
+        
+        // NEW: Draw nutrient hotspots
+        const nutrientField = this.environment.nutrients;
+        for (let ny = 0; ny < nutrientField.height; ny += 3) {
+            for (let nx = 0; nx < nutrientField.width; nx += 3) {
+                const value = nutrientField.data[ny * nutrientField.width + nx];
+                if (value > 8) {
+                    const worldX = nx * nutrientField.resolution;
+                    const worldY = ny * nutrientField.resolution;
+                    const px = x + worldX * scaleX;
+                    const py = y + worldY * scaleY;
+                    
+                    ctx.fillStyle = 'rgba(0, 255, 100, 0.4)';
+                    ctx.fillRect(px, py, 2, 2);
+                }
+            }
+        }
+        
         // Draw organisms
         for (const organism of this.environment.organisms) {
             const px = x + organism.x * scaleX;
             const py = y + organism.y * scaleY;
             
-            ctx.fillStyle = organism.type === 'photosynthetic' ? 
-                'rgba(0, 255, 0, 0.6)' : 'rgba(255, 100, 100, 0.6)';
-            ctx.fillRect(px - 1, py - 1, 2, 2);
+            let color;
+            if (organism.type === 'photosynthetic') {
+                color = 'rgba(0, 255, 0, 0.8)';
+            } else if (organism.type === 'decomposer') {
+                color = 'rgba(150, 120, 60, 0.8)';
+            } else {
+                color = 'rgba(255, 100, 100, 0.8)';
+            }
+            
+            // Larger dot for multicellular
+            const dotSize = organism.cells.length > 1 ? 3 : 2;
+            
+            ctx.fillStyle = color;
+            ctx.fillRect(px - dotSize/2, py - dotSize/2, dotSize, dotSize);
         }
         
         // Camera viewport
@@ -386,7 +549,9 @@ export class Renderer {
         ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
         ctx.font = '12px Space Mono, monospace';
         ctx.textAlign = 'left';
-        ctx.fillText(`Mode: ${this.visualizationMode}`, 10, 20);
+        let modeText = `Mode: ${this.visualizationMode}`;
+        if (this.showFlowArrows) modeText += ' [Flow]';
+        ctx.fillText(modeText, 10, 20);
     }
     
     // NEW: Render unified membrane outline for organism
@@ -615,6 +780,10 @@ export class Renderer {
     
     toggleMinimap() {
         this.showMinimap = !this.showMinimap;
+    }
+    
+    toggleFlowArrows() {
+        this.showFlowArrows = !this.showFlowArrows;
     }
     
     renderChemicalField() {

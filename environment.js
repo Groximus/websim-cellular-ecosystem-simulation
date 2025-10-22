@@ -40,6 +40,17 @@ export class Environment {
         
         // NEW: Reference to renderer for particle effects
         this.renderer = null;
+        
+        // NEW: Population history tracking
+        this.populationHistory = {
+            time: [],
+            photosynthetic: [],
+            heterotrophic: [],
+            decomposer: [],
+            multicellular: [],
+            maxDataPoints: 200
+        };
+        this.historyUpdateInterval = 0;
     }
     
     initializeGrid() {
@@ -228,6 +239,7 @@ export class Environment {
     update(dt) {
         this.simulationTime += dt;
         this.toxinSpawnTimer += dt;
+        this.historyUpdateInterval += dt;
         
         // Update all organisms
         for (let i = this.organisms.length - 1; i >= 0; i--) {
@@ -256,6 +268,12 @@ export class Environment {
         
         // NEW: Toxins degrade over time
         this.degradeToxins(dt);
+        
+        // NEW: Update population history
+        if (this.historyUpdateInterval > 0.5) {
+            this.updatePopulationHistory();
+            this.historyUpdateInterval = 0;
+        }
     }
     
     // NEW: Apply damage from environmental toxins
@@ -474,7 +492,8 @@ export class Environment {
             avgNutrients: this.getAverageFieldValue(this.nutrients),
             avgOxygen: this.getAverageFieldValue(this.oxygen),
             avgWaste: this.getAverageFieldValue(this.waste),
-            avgpH: this.getAverageFieldValue(this.pH) // NEW
+            avgpH: this.getAverageFieldValue(this.pH), // NEW
+            populationHistory: this.populationHistory
         };
     }
     
@@ -491,6 +510,15 @@ export class Environment {
         this.selectedOrganism = null;
         this.initializeGrid();
         this.initializeChemicals();
+        this.populationHistory = {
+            time: [],
+            photosynthetic: [],
+            heterotrophic: [],
+            decomposer: [],
+            multicellular: [],
+            maxDataPoints: 200
+        };
+        this.historyUpdateInterval = 0;
     }
     
     setTemperature(temp) {
@@ -525,5 +553,25 @@ export class Environment {
     
     getRecentEvents(count = 20) {
         return this.events.slice(-count).reverse();
+    }
+    
+    // NEW: Update population history for charting
+    updatePopulationHistory() {
+        const stats = this.getStats();
+        
+        this.populationHistory.time.push(this.simulationTime);
+        this.populationHistory.photosynthetic.push(stats.photosynthetic);
+        this.populationHistory.heterotrophic.push(stats.heterotrophic);
+        this.populationHistory.decomposer.push(stats.decomposer);
+        this.populationHistory.multicellular.push(stats.multicellular);
+        
+        // Keep only recent history
+        if (this.populationHistory.time.length > this.populationHistory.maxDataPoints) {
+            this.populationHistory.time.shift();
+            this.populationHistory.photosynthetic.shift();
+            this.populationHistory.heterotrophic.shift();
+            this.populationHistory.decomposer.shift();
+            this.populationHistory.multicellular.shift();
+        }
     }
 }

@@ -75,6 +75,7 @@ export class UI {
             if (e.key === '3') this.simulation.renderer.setVisualizationMode('oxygen');
             if (e.key === '4') this.simulation.renderer.setVisualizationMode('energy');
             if (e.key === 'm') this.simulation.renderer.toggleMinimap();
+            if (e.key === 'f') this.simulation.renderer.toggleFlowArrows();
         });
         
         // Event Log Toggle
@@ -139,6 +140,9 @@ export class UI {
         `;
         
         document.getElementById('stats').innerHTML = html;
+        
+        // NEW: Render population history chart
+        this.renderPopulationChart(stats.populationHistory);
     }
     
     updateEventLog() {
@@ -206,5 +210,78 @@ export class UI {
         `;
         
         document.getElementById('organismInfo').innerHTML = html;
+    }
+    
+    // NEW: Render population history chart
+    renderPopulationChart(history) {
+        if (history.time.length < 2) return;
+        
+        const canvas = document.getElementById('populationChart');
+        if (!canvas) return;
+        
+        const ctx = canvas.getContext('2d');
+        const width = canvas.width;
+        const height = canvas.height;
+        
+        // Clear
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+        ctx.fillRect(0, 0, width, height);
+        
+        // Find max value for scaling
+        const maxPop = Math.max(
+            ...history.photosynthetic,
+            ...history.heterotrophic,
+            ...history.decomposer,
+            10 // Minimum scale
+        );
+        
+        const padding = 20;
+        const graphWidth = width - padding * 2;
+        const graphHeight = height - padding * 2;
+        
+        // Draw grid
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 4; i++) {
+            const y = padding + (i / 4) * graphHeight;
+            ctx.beginPath();
+            ctx.moveTo(padding, y);
+            ctx.lineTo(width - padding, y);
+            ctx.stroke();
+        }
+        
+        // Draw lines
+        const drawLine = (data, color) => {
+            if (data.length < 2) return;
+            
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            
+            for (let i = 0; i < data.length; i++) {
+                const x = padding + (i / (data.length - 1)) * graphWidth;
+                const y = height - padding - (data[i] / maxPop) * graphHeight;
+                
+                if (i === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            }
+            
+            ctx.stroke();
+        };
+        
+        drawLine(history.photosynthetic, 'rgba(0, 255, 100, 0.8)');
+        drawLine(history.heterotrophic, 'rgba(255, 100, 100, 0.8)');
+        drawLine(history.decomposer, 'rgba(150, 120, 60, 0.8)');
+        drawLine(history.multicellular, 'rgba(100, 150, 255, 0.8)');
+        
+        // Draw axis labels
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+        ctx.font = '10px Space Mono, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(Math.floor(maxPop), padding - 5, padding + 5);
+        ctx.fillText('0', padding - 5, height - padding + 5);
     }
 }

@@ -769,6 +769,49 @@ export class Organism {
         
         offspring.updatePhysicalProperties();
         
+        // NEW: Create dramatic reproduction particle effect
+        if (this.environment && this.environment.renderer) {
+            const particleCount = 20 + this.cells.length * 3;
+            for (let i = 0; i < particleCount; i++) {
+                const angle = (i / particleCount) * Math.PI * 2;
+                const speed = 40 + Math.random() * 40;
+                const size = 4 + Math.random() * 4;
+                
+                this.environment.renderer.addParticle(
+                    this.x, this.y,
+                    'division',
+                    {
+                        velocity: {
+                            x: Math.cos(angle) * speed,
+                            y: Math.sin(angle) * speed
+                        },
+                        size: size,
+                        maxLife: 1.2
+                    }
+                );
+            }
+            
+            // Energy burst particles toward offspring
+            for (let i = 0; i < 10; i++) {
+                const angle = Math.atan2(offspring.y - this.y, offspring.x - this.x) + (Math.random() - 0.5) * 0.5;
+                const speed = 60 + Math.random() * 30;
+                
+                this.environment.renderer.addParticle(
+                    this.x, this.y,
+                    'energy',
+                    {
+                        velocity: {
+                            x: Math.cos(angle) * speed,
+                            y: Math.sin(angle) * speed
+                        },
+                        color: 'rgba(255, 255, 150, 0.9)',
+                        size: 5,
+                        maxLife: 0.8
+                    }
+                );
+            }
+        }
+        
         if (this.environment) {
             this.environment.addOrganism(offspring);
         }
