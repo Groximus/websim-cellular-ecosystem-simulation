@@ -285,16 +285,15 @@ export class Renderer {
         ctx.restore();
     }
     
-    // NEW: Calculate smooth outline around organism's cells using metaball-inspired approach
+    // NEW: Calculate smooth outline around organism's cells using field-based approach
     calculateMembraneOutline(organism) {
         const points = [];
-        const sampleCount = Math.min(32, 12 + organism.cells.length * 4); // More points for larger organisms
-        const membraneDistance = 1.4; // Distance multiplier from cell centers
+        const sampleCount = Math.min(48, 16 + organism.cells.length * 6); // More samples for better adaptation
         
         // For single cell, just create circle
         if (organism.cells.length === 1) {
             const cell = organism.cells[0];
-            const radius = cell.radius * membraneDistance;
+            const radius = cell.radius * 1.4;
             for (let i = 0; i < sampleCount; i++) {
                 const angle = (i / sampleCount) * Math.PI * 2;
                 points.push({
@@ -305,42 +304,63 @@ export class Renderer {
             return points;
         }
         
-        // For multicellular, create smooth hull around all cells
-        // Sample points around the entire organism
+        // For multicellular, use field-based approach
+        // Each cell contributes to a potential field, membrane is the isoline
+        const membraneThreshold = 1.0; // Field strength at membrane boundary
+        const searchRadius = organism.radius * 2.5;
+        
+        // Sample points in a circle and find where field crosses threshold
         for (let i = 0; i < sampleCount; i++) {
             const angle = (i / sampleCount) * Math.PI * 2;
             const direction = { x: Math.cos(angle), y: Math.sin(angle) };
             
-            // Find the furthest cell in this direction
-            let maxDist = 0;
-            let furthestPoint = { x: organism.x, y: organism.y };
+            // Binary search along this ray to find membrane boundary
+            let minDist = 0;
+            let maxDist = searchRadius;
+            let membranePoint = null;
             
-            for (const cell of organism.cells) {
-                const cellX = organism.x + cell.relX;
-                const cellY = organism.y + cell.relY;
+            for (let iteration = 0; iteration < 8; iteration++) {
+                const testDist = (minDist + maxDist) / 2;
+                const testX = organism.x + direction.x * testDist;
+                const testY = organism.y + direction.y * testDist;
                 
-                // Project cell onto direction vector
-                const dx = cellX - organism.x;
-                const dy = cellY - organism.y;
-                const projection = dx * direction.x + dy * direction.y;
+                // Calculate field strength at test point
+                let fieldStrength = 0;
+                for (const cell of organism.cells) {
+                    const cellX = organism.x + cell.relX;
+                    const cellY = organism.y + cell.relY;
+                    const dx = testX - cellX;
+                    const dy = testY - cellY;
+                    const distToCell = Math.sqrt(dx * dx + dy * dy);
+                    
+                    // Each cell contributes inversely with distance
+                    // Field strength = radius / distance (metaball-like)
+                    const influence = (cell.radius * 1.3) / Math.max(distToCell, 0.1);
+                    fieldStrength += influence;
+                }
                 
-                // Distance including cell radius
-                const dist = projection + cell.radius * membraneDistance;
+                // Check if we crossed the threshold
+                if (fieldStrength > membraneThreshold) {
+                    maxDist = testDist; // Too far in
+                } else {
+                    minDist = testDist; // Too far out
+                }
                 
-                if (dist > maxDist) {
-                    maxDist = dist;
-                    furthestPoint = {
-                        x: organism.x + direction.x * dist,
-                        y: organism.y + direction.y * dist
+                if (iteration === 7) {
+                    membranePoint = {
+                        x: organism.x + direction.x * testDist,
+                        y: organism.y + direction.y * testDist
                     };
                 }
             }
             
-            points.push(furthestPoint);
+            if (membranePoint) {
+                points.push(membranePoint);
+            }
         }
         
-        // Smooth the points
-        return this.smoothMembranePoints(points, 2);
+        // Smooth the points more aggressively for organic appearance
+        return this.smoothMembranePoints(points, 3);
     }
     
     // NEW: Smooth membrane points for organic appearance
