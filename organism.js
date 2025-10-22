@@ -565,9 +565,9 @@ export class Organism {
         
         if (!dividingCell) return;
         
-        // Log multicellular formation
+        // Log multicellular formation - only first time
         if (this.cells.length === 1 && this.environment) {
-            this.environment.logEvent('multicellular', `${this.type} growing to multicellular`);
+            this.environment.logEvent('multicellular', `${this.type} forming multicellular organism`);
         }
         
         // Cell division costs energy (reduced cost)
@@ -606,9 +606,12 @@ export class Organism {
         this.updatePhysicalProperties();
         this.timeSinceLastDivision = 0;
         
-        // Log significant growth
-        if (this.cells.length >= 5 && this.environment) {
-            this.environment.logEvent('multicellular', `${this.type} reached ${this.cells.length} cells`);
+        // Log major growth milestones only
+        if (this.environment) {
+            if (this.cells.length === 5 || this.cells.length === 10 || this.cells.length === 15 || 
+                (this.cells.length >= 20 && this.cells.length % 10 === 0)) {
+                this.environment.logEvent('multicellular', `${this.type} grew to ${this.cells.length} cells`);
+            }
         }
     }
     

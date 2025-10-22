@@ -147,8 +147,8 @@ export class Environment {
             this.decomposeOrganism(organism);
         }
         
-        // Log organism death
-        if (organism.isDead) {
+        // Log organism death - only for significant organisms
+        if (organism.isDead && (organism.cells.length > 3 || organism.generation > 3)) {
             const cellCount = organism.cells.length;
             const multicellText = cellCount > 1 ? ` (${cellCount} cells)` : '';
             this.logEvent('death', `${organism.type} died at age ${organism.age.toFixed(1)}s${multicellText}`);
