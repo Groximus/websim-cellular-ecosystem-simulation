@@ -91,7 +91,7 @@ header p {
     padding: 1rem;
 }
 
-.control-panel, .stats-panel, .environment-panel, .info-panel {
+.control-panel, .stats-panel, .environment-panel, .info-panel, .event-log-panel {
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.1);
     padding: 1rem;
@@ -286,3 +286,60 @@ input[type="range"]::-moz-range-thumb {
 .modal-content::-webkit-scrollbar-thumb:hover {
     background: rgba(255, 255, 255, 0.3);
 }
+
+.event-log-panel {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 1rem;
+    border-radius: 4px;
+    max-height: 300px;
+    display: flex;
+    flex-direction: column;
+}
+
+#eventLogHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+}
+
+#eventLogToggle {
+    font-size: 0.7rem;
+    transition: transform 0.2s;
+}
+
+#eventLogToggle.collapsed {
+    transform: rotate(-90deg);
+}
+
+.event-log-content {
+    overflow-y: auto;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    max-height: 200px;
+    transition: max-height 0.3s ease;
+}
+
+.event-log-content.collapsed {
+    max-height: 0;
+    overflow: hidden;
+}
+
+.event-item {
+    padding: 0.25rem 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    opacity: 0.85;
+}
+
+.event-item .timestamp {
+    opacity: 0.5;
+    font-size: 0.7rem;
+}
+
+.event-birth { color: #88ff88; }
+.event-death { color: #ff8888; }
+.event-apoptosis { color: #ffaa66; }
+.event-differentiation { color: #88ddff; }
+.event-multicellular { color: #ff88ff; }
+.event-stress { color: #ffff88; }

@@ -113,6 +113,9 @@ export class Cell {
     }
     
     update(dt, environment, orgX, orgY, organism) {
+        // Store reference to organism for event logging
+        this.organism = organism;
+        
         if (this.isApoptotic) {
             this.executeApoptosis(dt);
             return;
@@ -255,6 +258,11 @@ export class Cell {
         // High chronic stress triggers apoptosis
         if (this.stressLevel > 50 / this.stressResistance) {
             this.apoptoticSignals += this.stressLevel * 0.1 * dt;
+            
+            // Log severe stress
+            if (this.stressLevel > 70 && Math.random() < 0.01 && this.organism && this.organism.environment) {
+                this.organism.environment.logEvent('stress', `Cell under severe stress (${this.stressLevel.toFixed(0)})`);
+            }
         }
         
         // Clamp values
@@ -335,12 +343,22 @@ export class Cell {
             if (isPeripheral && this.cellRole === 'general') {
                 this.cellRole = 'protective';
                 this.differentiationLevel = 0.3;
+                
+                // Log differentiation
+                if (organism.environment) {
+                    organism.environment.logEvent('differentiation', `Cell differentiated to protective role`);
+                }
             }
             
             // Central cells become metabolic (like liver cells)
             if (!isPeripheral && this.cellRole === 'general' && this.atp > 60) {
                 this.cellRole = 'metabolic';
                 this.differentiationLevel = 0.3;
+                
+                // Log differentiation
+                if (organism.environment) {
+                    organism.environment.logEvent('differentiation', `Cell differentiated to metabolic role`);
+                }
             }
         }
         
@@ -817,6 +835,14 @@ export class Cell {
             this.membraneIntegrity < 0.15 || 
             this.apoptoticSignals > 100) {
             this.isApoptotic = true;
+            
+            // Log apoptosis event
+            if (this.organism && this.organism.environment) {
+                const reason = this.oxidativeDamage > 50 ? 'oxidative damage' :
+                             this.membraneIntegrity < 0.15 ? 'membrane failure' :
+                             'accumulated stress';
+                this.organism.environment.logEvent('apoptosis', `Cell apoptosis triggered (${reason})`);
+            }
         }
     }
     

@@ -285,14 +285,10 @@ export class Renderer {
             }
         }
         
-        // NEW: Draw cell connections in multicellular organisms
+        // NEW: Draw cell connections with activity visualization
         if (organism.cells.length > 1) {
             ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
             ctx.lineWidth = 1.5 / this.zoomLevel;
-            
-            // FUTURE IMPROVEMENT: Color connections by adhesion strength
-            // FUTURE IMPROVEMENT: Animate gap junction activity
-            // FUTURE IMPROVEMENT: Show ECM between cells
             
             for (let i = 0; i < organism.cells.length; i++) {
                 const cell1 = organism.cells[i];
@@ -306,7 +302,6 @@ export class Renderer {
                     
                     const dist = Math.hypot(x2 - x1, y2 - y1);
                     if (dist < (cell1.radius + cell2.radius) * 2) {
-                        // NEW: Line thickness shows adhesion strength
                         const adhesion = Math.min(cell1.adhesionStrength, cell2.adhesionStrength);
                         ctx.lineWidth = (1 + adhesion) / this.zoomLevel;
                         ctx.globalAlpha = 0.1 + adhesion * 0.3;
@@ -315,6 +310,26 @@ export class Renderer {
                         ctx.moveTo(x1, y1);
                         ctx.lineTo(x2, y2);
                         ctx.stroke();
+                        
+                        // NEW: Visualize gap junction activity (ATP sharing)
+                        if (this.zoomLevel > 0.7) {
+                            const atpGradient = Math.abs(cell1.atp - cell2.atp);
+                            if (atpGradient > 20) {
+                                // Show ATP flow direction
+                                const flowIntensity = Math.min(1, atpGradient / 100);
+                                ctx.globalAlpha = 0.3 * flowIntensity;
+                                
+                                // Animated particles flowing
+                                const phase = (Date.now() / 500) % 1;
+                                const particleX = x1 + (x2 - x1) * phase;
+                                const particleY = y1 + (y2 - y1) * phase;
+                                
+                                ctx.beginPath();
+                                ctx.arc(particleX, particleY, 2 / this.zoomLevel, 0, Math.PI * 2);
+                                ctx.fillStyle = 'rgba(100, 200, 255, 0.8)';
+                                ctx.fill();
+                            }
+                        }
                     }
                 }
             }
@@ -438,6 +453,55 @@ export class Renderer {
                     ctx.font = `${8 / this.zoomLevel}px monospace`;
                     ctx.textAlign = 'center';
                     ctx.fillText(roleSymbols[cell.cellRole], x, y + 2);
+                }
+            }
+            
+            // NEW: Visualize signaling molecule release
+            if (cell.signalingMolecules > 5 && this.zoomLevel > 0.6) {
+                const signalIntensity = Math.min(1, cell.signalingMolecules / 20);
+                ctx.globalAlpha = 0.2 * signalIntensity;
+                
+                // Pulsing glow
+                const pulseScale = 1 + Math.sin(Date.now() / 300) * 0.2;
+                ctx.beginPath();
+                ctx.arc(x, y, cell.radius * 2 * pulseScale, 0, Math.PI * 2);
+                
+                if (cell.isApoptotic) {
+                    ctx.fillStyle = 'rgba(255, 150, 0, 0.3)';
+                } else {
+                    ctx.fillStyle = 'rgba(150, 255, 150, 0.3)';
+                }
+                ctx.fill();
+                ctx.globalAlpha = 1.0;
+            }
+            
+            // NEW: Visualize gap junction connections with nearby cells
+            if (this.zoomLevel > 0.8 && organism.cells.length > 1) {
+                for (const otherCell of organism.cells) {
+                    if (otherCell === cell) continue;
+                    
+                    const dx = otherCell.relX - cell.relX;
+                    const dy = otherCell.relY - cell.relY;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    
+                    if (dist < cell.radius * 2.5) {
+                        // Show active communication
+                        const communicationActivity = Math.abs(cell.atp - otherCell.atp) / 100;
+                        if (communicationActivity > 0.2) {
+                            ctx.globalAlpha = 0.3 * communicationActivity;
+                            ctx.strokeStyle = 'rgba(100, 200, 255, 0.8)';
+                            ctx.lineWidth = 1 / this.zoomLevel;
+                            
+                            const ox = organism.x + otherCell.relX;
+                            const oy = organism.y + otherCell.relY;
+                            
+                            ctx.beginPath();
+                            ctx.moveTo(x, y);
+                            ctx.lineTo(ox, oy);
+                            ctx.stroke();
+                            ctx.globalAlpha = 1.0;
+                        }
+                    }
                 }
             }
         }

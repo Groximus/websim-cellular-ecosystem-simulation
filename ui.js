@@ -77,6 +77,19 @@ export class UI {
             if (e.key === 'm') this.simulation.renderer.toggleMinimap();
         });
         
+        // Event Log Toggle
+        const eventLogHeader = document.getElementById('eventLogHeader');
+        const eventLogToggle = document.getElementById('eventLogToggle');
+        const eventLog = document.getElementById('eventLog');
+        
+        eventLogHeader.addEventListener('click', () => {
+            eventLog.classList.toggle('collapsed');
+            eventLogToggle.classList.toggle('collapsed');
+        });
+        
+        // Start with log expanded
+        eventLog.classList.remove('collapsed');
+        
         // Help Modal
         const modal = document.getElementById('helpModal');
         const helpBtn = document.getElementById('helpButton');
@@ -107,6 +120,9 @@ export class UI {
     updateStats() {
         const stats = this.simulation.environment.getStats();
         
+        // Update event log
+        this.updateEventLog();
+        
         const html = `
             <div><span class="stat-label">Total Organisms:</span> <span class="stat-value">${stats.totalOrganisms}</span></div>
             <div><span class="stat-label">Photosynthetic:</span> <span class="stat-value">${stats.photosynthetic}</span></div>
@@ -123,6 +139,18 @@ export class UI {
         `;
         
         document.getElementById('stats').innerHTML = html;
+    }
+    
+    updateEventLog() {
+        const events = this.simulation.environment.getRecentEvents(20);
+        const html = events.map(event => {
+            const timeStr = event.time.toFixed(1) + 's';
+            return `<div class="event-item event-${event.type}">
+                <span class="timestamp">[${timeStr}]</span> ${event.message}
+            </div>`;
+        }).join('');
+        
+        document.getElementById('eventLog').innerHTML = html || '<div class="event-item" style="opacity: 0.5;">No events yet...</div>';
     }
     
     updateOrganismInfo() {

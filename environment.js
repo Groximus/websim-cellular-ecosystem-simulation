@@ -36,6 +36,10 @@ export class Environment {
         this.signalingMolecules = this.createField();
         
         this.initializeChemicals();
+        
+        // NEW: Event logging system
+        this.events = [];
+        this.simulationTime = 0;
     }
     
     initializeGrid() {
@@ -121,6 +125,11 @@ export class Environment {
         this.organisms.push(organism);
         organism.environment = this;
         this.updateOrganismGrid(organism);
+        
+        // Log organism creation
+        if (organism.generation > 1) {
+            this.logEvent('birth', `${organism.type} born (gen ${organism.generation})`);
+        }
     }
     
     removeOrganism(organism) {
@@ -136,6 +145,13 @@ export class Environment {
         // IMPROVEMENT: Decomposition - dead organisms become nutrient sources
         if (organism.isDead) {
             this.decomposeOrganism(organism);
+        }
+        
+        // Log organism death
+        if (organism.isDead) {
+            const cellCount = organism.cells.length;
+            const multicellText = cellCount > 1 ? ` (${cellCount} cells)` : '';
+            this.logEvent('death', `${organism.type} died at age ${organism.age.toFixed(1)}s${multicellText}`);
         }
     }
     
@@ -200,6 +216,8 @@ export class Environment {
     }
     
     update(dt) {
+        this.simulationTime += dt;
+        
         // Update all organisms
         for (let i = this.organisms.length - 1; i >= 0; i--) {
             const organism = this.organisms[i];
@@ -434,5 +452,22 @@ export class Environment {
     
     initializeEcosystem() {
         // Called from main.js but we'll define structure here
+    }
+    
+    logEvent(type, message) {
+        this.events.push({
+            type,
+            message,
+            time: this.simulationTime
+        });
+        
+        // Keep only last 100 events
+        if (this.events.length > 100) {
+            this.events.shift();
+        }
+    }
+    
+    getRecentEvents(count = 20) {
+        return this.events.slice(-count).reverse();
     }
 }
