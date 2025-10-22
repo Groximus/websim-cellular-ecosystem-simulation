@@ -54,8 +54,8 @@ export class Organism {
             nutrientEfficiency: 0.8 + Math.random() * 0.4,
             mutationRate: 0.05,
             lifespan: 280 + Math.random() * 40,
-            maxCells: this.type === 'decomposer' ? 3 : (5 + Math.floor(Math.random() * 5)), // NEW: max multicellular size
-            cellDivisionThreshold: 80 // Lowered from 150 to make growth easier
+            maxCells: this.type === 'decomposer' ? 3 : (5 + Math.floor(Math.random() * 8)), // Increased max cells
+            cellDivisionThreshold: 60 // Lowered further for faster growth
         };
         
         return baseGenome;
@@ -543,20 +543,30 @@ export class Organism {
         if (this.energy < this.genome.cellDivisionThreshold) return;
         if (this.timeSinceLastDivision < this.cellDivisionCooldown) return;
         
-        // Find a cell ready for division (in M phase or high ATP)
+        // Find a cell ready for division (more lenient conditions)
         let dividingCell = null;
         for (const cell of this.cells) {
-            // More lenient: allow division if cell has enough ATP even if not in M phase
-            if ((cell.readyForDivision || cell.atp > 100) && !cell.isApoptotic) {
+            // Allow division if cell has enough ATP or is ready
+            if ((cell.readyForDivision || cell.atp > 80) && !cell.isApoptotic && cell.membraneIntegrity > 0.5) {
                 dividingCell = cell;
                 break;
+            }
+        }
+        
+        if (!dividingCell) {
+            // If no cell is ready but organism has lots of energy, force a division
+            if (this.energy > this.genome.cellDivisionThreshold * 1.5) {
+                // Pick the healthiest cell
+                dividingCell = this.cells.reduce((best, cell) => 
+                    (!cell.isApoptotic && cell.atp > best.atp) ? cell : best
+                , this.cells[0]);
             }
         }
         
         if (!dividingCell) return;
         
         // Cell division costs energy (reduced cost)
-        const divisionCost = 30; // Reduced from 40
+        const divisionCost = 25; // Reduced from 30
         this.energy -= divisionCost;
         
         // Create new cell adjacent to dividing cell
@@ -577,6 +587,10 @@ export class Organism {
         dividingCell.glucose *= 0.5;
         newCell.antioxidants = dividingCell.antioxidants * 0.5;
         dividingCell.antioxidants *= 0.5;
+        
+        // NEW: Inherit some ECM and adhesion properties
+        newCell.ecmAround = dividingCell.ecmAround * 0.3;
+        newCell.adhesionStrength = dividingCell.adhesionStrength;
         
         // Reset division markers
         dividingCell.readyForDivision = false;

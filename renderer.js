@@ -7,10 +7,16 @@ export class Renderer {
         // Camera
         this.cameraX = environment.width / 2;
         this.cameraY = environment.height / 2;
-        this.zoomLevel = 0.5; // Renamed from zoom to zoomLevel
+        this.zoomLevel = 0.5;
+        
+        // NEW: Smooth camera interpolation
+        this.targetCameraX = this.cameraX;
+        this.targetCameraY = this.cameraY;
+        this.targetZoom = this.zoomLevel;
+        this.cameraSmoothing = 0.15;
         
         // IMPROVEMENT: Visualization modes
-        this.visualizationMode = 'normal'; // 'normal', 'nutrients', 'oxygen', 'energy'
+        this.visualizationMode = 'normal';
         
         // IMPROVEMENT: Minimap
         this.minimapSize = 150;
@@ -30,30 +36,40 @@ export class Renderer {
     }
     
     pan(dx, dy) {
-        this.cameraX -= dx / this.zoomLevel;
-        this.cameraY -= dy / this.zoomLevel;
+        this.targetCameraX -= dx / this.zoomLevel;
+        this.targetCameraY -= dy / this.zoomLevel;
         this.clampCamera();
     }
     
     zoom(factor) {
-        this.zoomLevel *= factor;
-        this.zoomLevel = Math.max(0.1, Math.min(3, this.zoomLevel));
+        this.targetZoom *= factor;
+        this.targetZoom = Math.max(0.1, Math.min(3, this.targetZoom));
     }
     
     clampCamera() {
         const margin = 100;
-        this.cameraX = Math.max(-margin, Math.min(this.environment.width + margin, this.cameraX));
-        this.cameraY = Math.max(-margin, Math.min(this.environment.height + margin, this.cameraY));
+        this.targetCameraX = Math.max(-margin, Math.min(this.environment.width + margin, this.targetCameraX));
+        this.targetCameraY = Math.max(-margin, Math.min(this.environment.height + margin, this.targetCameraY));
     }
     
     resetView() {
-        this.cameraX = this.environment.width / 2;
-        this.cameraY = this.environment.height / 2;
-        this.zoomLevel = 0.5;
+        this.targetCameraX = this.environment.width / 2;
+        this.targetCameraY = this.environment.height / 2;
+        this.targetZoom = 0.5;
+    }
+    
+    // NEW: Update camera with smooth interpolation
+    updateCamera() {
+        this.cameraX += (this.targetCameraX - this.cameraX) * this.cameraSmoothing;
+        this.cameraY += (this.targetCameraY - this.cameraY) * this.cameraSmoothing;
+        this.zoomLevel += (this.targetZoom - this.zoomLevel) * this.cameraSmoothing;
     }
     
     render() {
         const ctx = this.ctx;
+        
+        // Update smooth camera
+        this.updateCamera();
         
         // Clear
         ctx.fillStyle = '#000';
@@ -227,6 +243,27 @@ export class Renderer {
     
     renderOrganism(organism) {
         const ctx = this.ctx;
+        
+        // NEW: Draw organism boundary for multicellular organisms
+        if (organism.cells.length > 1) {
+            // Calculate bounding circle
+            let maxDist = 0;
+            for (const cell of organism.cells) {
+                const dist = Math.sqrt(cell.relX * cell.relX + cell.relY * cell.relY) + cell.radius;
+                maxDist = Math.max(maxDist, dist);
+            }
+            
+            // Draw soft boundary glow
+            ctx.globalAlpha = 0.15;
+            ctx.beginPath();
+            ctx.arc(organism.x, organism.y, maxDist * 1.1, 0, Math.PI * 2);
+            const gradient = ctx.createRadialGradient(organism.x, organism.y, maxDist * 0.8, organism.x, organism.y, maxDist * 1.1);
+            gradient.addColorStop(0, 'rgba(100, 150, 255, 0)');
+            gradient.addColorStop(1, 'rgba(100, 150, 255, 0.3)');
+            ctx.fillStyle = gradient;
+            ctx.fill();
+            ctx.globalAlpha = 1.0;
+        }
         
         // NEW: Draw ECM (extracellular matrix) for multicellular organisms
         if (organism.cells.length > 1) {
@@ -421,15 +458,40 @@ export class Renderer {
     renderSelection(organism) {
         const ctx = this.ctx;
         
-        // Selection circle
-        ctx.beginPath();
-        ctx.arc(organism.x, organism.y, organism.radius + 5, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(255, 255, 0, 0.8)';
-        ctx.lineWidth = 2 / this.zoomLevel;
-        ctx.stroke();
-        
-        // Info box
-        // FUTURE IMPROVEMENT: Prettier info display
-        // FUTURE IMPROVEMENT: Show metabolism diagram
+        // NEW: For multicellular organisms, draw boundary around entire organism
+        if (organism.cells.length > 1) {
+            // Calculate bounding circle
+            let maxDist = 0;
+            for (const cell of organism.cells) {
+                const dist = Math.sqrt(cell.relX * cell.relX + cell.relY * cell.relY) + cell.radius;
+                maxDist = Math.max(maxDist, dist);
+            }
+            
+            // Pulsing selection indicator
+            const pulseScale = 1 + Math.sin(Date.now() / 200) * 0.05;
+            const selectionRadius = maxDist * 1.15 * pulseScale;
+            
+            ctx.beginPath();
+            ctx.arc(organism.x, organism.y, selectionRadius, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(255, 255, 100, 0.8)';
+            ctx.lineWidth = 3 / this.zoomLevel;
+            ctx.stroke();
+            
+            // Inner glow
+            ctx.globalAlpha = 0.2;
+            ctx.beginPath();
+            ctx.arc(organism.x, organism.y, selectionRadius, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(255, 255, 100, 1)';
+            ctx.lineWidth = 8 / this.zoomLevel;
+            ctx.stroke();
+            ctx.globalAlpha = 1.0;
+        } else {
+            // Single cell selection
+            ctx.beginPath();
+            ctx.arc(organism.x, organism.y, organism.radius + 5, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(255, 255, 0, 0.8)';
+            ctx.lineWidth = 2 / this.zoomLevel;
+            ctx.stroke();
+        }
     }
 }

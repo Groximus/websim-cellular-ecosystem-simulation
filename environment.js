@@ -324,22 +324,39 @@ export class Environment {
     }
     
     selectOrganismAt(x, y) {
-        // Find organism whose cell was clicked
+        // Find organism at click position - improved to select whole organism
         let closest = null;
         let closestDist = Infinity;
         
         for (const organism of this.organisms) {
-            // Check if click is within any cell of this organism
-            for (const cell of organism.cells) {
-                const cellX = organism.x + cell.relX;
-                const cellY = organism.y + cell.relY;
-                const dist = Math.hypot(cellX - x, cellY - y);
+            // For multicellular organisms, check if click is within organism boundary
+            if (organism.cells.length > 1) {
+                // Calculate bounding circle
+                let maxDist = 0;
+                for (const cell of organism.cells) {
+                    const cellDist = Math.sqrt(cell.relX * cell.relX + cell.relY * cell.relY) + cell.radius;
+                    maxDist = Math.max(maxDist, cellDist);
+                }
                 
-                // If click is within this cell's radius
-                if (dist < cell.radius && dist < closestDist) {
+                const distToOrganism = Math.hypot(organism.x - x, organism.y - y);
+                
+                // If click is within organism boundary
+                if (distToOrganism < maxDist * 1.2 && distToOrganism < closestDist) {
                     closest = organism;
-                    closestDist = dist;
-                    break; // Found a cell in this organism, no need to check more
+                    closestDist = distToOrganism;
+                }
+            } else {
+                // Single cell - check direct hit
+                for (const cell of organism.cells) {
+                    const cellX = organism.x + cell.relX;
+                    const cellY = organism.y + cell.relY;
+                    const dist = Math.hypot(cellX - x, cellY - y);
+                    
+                    if (dist < cell.radius && dist < closestDist) {
+                        closest = organism;
+                        closestDist = dist;
+                        break;
+                    }
                 }
             }
         }
