@@ -228,6 +228,32 @@ export class Renderer {
     renderOrganism(organism) {
         const ctx = this.ctx;
         
+        // NEW: Draw cell connections in multicellular organisms
+        if (organism.cells.length > 1) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+            ctx.lineWidth = 1.5 / this.zoom;
+            
+            for (let i = 0; i < organism.cells.length; i++) {
+                const cell1 = organism.cells[i];
+                const x1 = organism.x + cell1.relX;
+                const y1 = organism.y + cell1.relY;
+                
+                for (let j = i + 1; j < organism.cells.length; j++) {
+                    const cell2 = organism.cells[j];
+                    const x2 = organism.x + cell2.relX;
+                    const y2 = organism.y + cell2.relY;
+                    
+                    const dist = Math.hypot(x2 - x1, y2 - y1);
+                    if (dist < (cell1.radius + cell2.radius) * 2) {
+                        ctx.beginPath();
+                        ctx.moveTo(x1, y1);
+                        ctx.lineTo(x2, y2);
+                        ctx.stroke();
+                    }
+                }
+            }
+        }
+        
         // Render cells
         for (const cell of organism.cells) {
             const x = organism.x + cell.relX;
@@ -241,6 +267,9 @@ export class Renderer {
             if (organism.type === 'photosynthetic') {
                 const greenness = Math.min(255, organism.energy * 2);
                 ctx.fillStyle = `rgba(0, ${greenness}, 50, 0.8)`;
+            } else if (organism.type === 'decomposer') {
+                const brownness = Math.min(180, organism.energy * 1.5);
+                ctx.fillStyle = `rgba(${brownness}, ${brownness * 0.7}, 50, 0.8)`;
             } else {
                 const redness = Math.min(255, organism.energy * 2);
                 ctx.fillStyle = `rgba(${redness}, 100, 100, 0.8)`;
@@ -248,8 +277,9 @@ export class Renderer {
             
             ctx.fill();
             
-            // Membrane border
-            ctx.strokeStyle = `rgba(255, 255, 255, ${cell.membraneIntegrity * 0.5})`;
+            // NEW: Membrane health indicator
+            const healthRatio = cell.membraneIntegrity;
+            ctx.strokeStyle = `rgba(255, ${255 * healthRatio}, ${255 * healthRatio}, ${0.3 + healthRatio * 0.4})`;
             ctx.lineWidth = 1.5 / this.zoom;
             ctx.stroke();
             
@@ -259,9 +289,14 @@ export class Renderer {
             ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
             ctx.fill();
             
-            // FUTURE IMPROVEMENT: Render individual organelles
-            // FUTURE IMPROVEMENT: Animate cytoplasmic streaming
-            // FUTURE IMPROVEMENT: Show membrane proteins
+            // NEW: Show if cell is dividing (high ATP)
+            if (cell.atp > 80 && this.zoom > 0.6) {
+                ctx.strokeStyle = 'rgba(100, 200, 255, 0.6)';
+                ctx.lineWidth = 2 / this.zoom;
+                ctx.beginPath();
+                ctx.arc(x, y, cell.radius * 1.2, 0, Math.PI * 2);
+                ctx.stroke();
+            }
         }
         
         // Energy indicator

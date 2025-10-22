@@ -286,12 +286,14 @@ export class Environment {
     getStats() {
         let photosynthetic = 0;
         let heterotrophic = 0;
+        let decomposer = 0;
         let totalEnergy = 0;
         let totalCells = 0;
         let multicellular = 0;
         
         for (const org of this.organisms) {
             if (org.type === 'photosynthetic') photosynthetic++;
+            else if (org.type === 'decomposer') decomposer++;
             else heterotrophic++;
             
             totalEnergy += org.energy;
@@ -303,11 +305,13 @@ export class Environment {
             totalOrganisms: this.organisms.length,
             photosynthetic,
             heterotrophic,
+            decomposer,
             multicellular,
             avgEnergy: totalEnergy / Math.max(1, this.organisms.length),
             totalCells,
             avgNutrients: this.getAverageFieldValue(this.nutrients),
-            avgOxygen: this.getAverageFieldValue(this.oxygen)
+            avgOxygen: this.getAverageFieldValue(this.oxygen),
+            avgWaste: this.getAverageFieldValue(this.waste)
         };
     }
     
@@ -337,5 +341,9 @@ export class Environment {
     
     setNutrientDensity(density) {
         this.nutrientDensity = density;
+    }
+    
+    initializeEcosystem() {
+        // Called from main.js but we'll define structure here
     }
 }

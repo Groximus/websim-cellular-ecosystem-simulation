@@ -64,7 +64,14 @@ class Simulation {
             this.environment.addOrganism(organism);
         }
         
-        // FUTURE IMPROVEMENT: Add decomposers that break down dead cells
+        // NEW: Add decomposer organisms
+        for (let i = 0; i < 15; i++) {
+            const x = Math.random() * this.environment.width;
+            const y = Math.random() * this.environment.height;
+            const organism = new Organism(x, y, 'decomposer');
+            this.environment.addOrganism(organism);
+        }
+        
         // FUTURE IMPROVEMENT: Add parasitic organisms
         // FUTURE IMPROVEMENT: Add colonial organisms that can work together
     }
@@ -160,4 +167,3 @@ class Simulation {
 window.addEventListener('load', () => {
     window.simulation = new Simulation();
 });
-

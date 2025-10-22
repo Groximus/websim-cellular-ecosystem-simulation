@@ -26,6 +26,10 @@ export class Organism {
         this.generation = 1;
         this.isDead = false;
         
+        // NEW: Cell division tracking
+        this.timeSinceLastDivision = 0;
+        this.cellDivisionCooldown = 5; // seconds between divisions
+        
         // Metabolism constants - now derived from genome
         this.baseMetabolicRate = this.genome.metabolicRate;
         this.reproductionThreshold = this.genome.reproductionThreshold;
@@ -43,14 +47,18 @@ export class Organism {
     
     createGenome() {
         // IMPROVEMENT: Genetic traits that can be inherited and mutated
-        return {
-            metabolicRate: this.type === 'photosynthetic' ? 0.5 : 1.0,
+        const baseGenome = {
+            metabolicRate: this.type === 'photosynthetic' ? 0.5 : (this.type === 'decomposer' ? 0.7 : 1.0),
             reproductionThreshold: 180 + Math.random() * 40,
-            maxSpeed: 45 + Math.random() * 10,
+            maxSpeed: this.type === 'decomposer' ? 25 : (45 + Math.random() * 10),
             nutrientEfficiency: 0.8 + Math.random() * 0.4,
             mutationRate: 0.05,
-            lifespan: 280 + Math.random() * 40
+            lifespan: 280 + Math.random() * 40,
+            maxCells: this.type === 'decomposer' ? 3 : (5 + Math.floor(Math.random() * 5)), // NEW: max multicellular size
+            cellDivisionThreshold: 150 // NEW: energy needed for cell division
         };
+        
+        return baseGenome;
     }
     
     mutateGenome(genome) {
@@ -113,6 +121,7 @@ export class Organism {
         if (this.isDead) return;
         
         this.age += dt;
+        this.timeSinceLastDivision += dt;
         
         // Update all cells
         for (const cell of this.cells) {
@@ -122,6 +131,7 @@ export class Organism {
         // Biological processes
         this.metabolize(dt);
         this.move(dt);
+        this.attemptCellDivision(); // NEW: Try to grow
         this.checkReproduction();
         this.checkSurvival();
         
@@ -133,31 +143,38 @@ export class Organism {
     metabolize(dt) {
         if (!this.environment) return;
         
+        // NEW: Q10 temperature coefficient - metabolism doubles every 10°C
+        const Q10 = 2.0;
+        const referenceTemp = 37; // °C
+        const tempFactor = Math.pow(Q10, (this.environment.temperature - referenceTemp) / 10);
+        
         // Base metabolic cost (ATP hydrolysis for maintaining cellular functions)
         // Real cells use ~10^9 ATP per second - we simplify this
-        const baseCost = this.baseMetabolicRate * this.mass * dt;
+        const baseCost = this.baseMetabolicRate * this.mass * dt * tempFactor;
         this.energy -= baseCost;
         
         // Type-specific metabolism
         if (this.type === 'photosynthetic') {
-            this.photosynthesize(dt);
+            this.photosynthesize(dt, tempFactor);
+        } else if (this.type === 'decomposer') {
+            this.decompose(dt, tempFactor); // NEW: Decomposer metabolism
         } else {
-            this.consumeNutrients(dt);
+            this.consumeNutrients(dt, tempFactor);
         }
         
         // All cells perform cellular respiration
-        this.cellularRespiration(dt);
+        this.cellularRespiration(dt, tempFactor);
         
         // FUTURE IMPROVEMENT: Fermentation pathway when oxygen is low (Pasteur effect)
         // FUTURE IMPROVEMENT: Nitrogen fixation for some organisms
         // FUTURE IMPROVEMENT: Chemosynthesis near thermal vents
     }
     
-    photosynthesize(dt) {
+    photosynthesize(dt, tempFactor = 1) {
         // Photosynthesis: 6 CO2 + 6 H2O + light → C6H12O6 + 6 O2
         // Efficiency: ~3-6% of light energy converted (we use 5%)
         
-        const lightEnergy = this.environment.lightIntensity * 10 * dt;
+        const lightEnergy = this.environment.lightIntensity * 10 * dt * tempFactor;
         const co2Available = this.environment.getFieldValue(this.environment.co2, this.x, this.y);
         
         // Limited by light or CO2 (Liebig's law of minimum)
@@ -186,7 +203,57 @@ export class Organism {
         // FUTURE IMPROVEMENT: Photorespiration at high O2/low CO2
     }
     
-    consumeNutrients(dt) {
+    // NEW: Decomposer metabolism
+    decompose(dt, tempFactor = 1) {
+        // Decomposers break down waste and dead organic matter
+        const waste = this.environment.getFieldValue(
+            this.environment.waste,
+            this.x, this.y
+        );
+        
+        if (waste > 0.1) {
+            const decompositionRate = 3.0 * dt * this.cells.length * tempFactor;
+            const consumed = Math.min(waste, decompositionRate);
+            
+            // Consume waste
+            this.environment.modifyFieldValue(
+                this.environment.waste,
+                this.x, this.y,
+                -consumed
+            );
+            
+            // Convert waste back to nutrients (60% efficiency)
+            this.environment.modifyFieldValue(
+                this.environment.nutrients,
+                this.x, this.y,
+                consumed * 0.6
+            );
+            
+            // Gain energy from decomposition
+            this.energy += consumed * 3;
+        }
+        
+        // Also consume nutrients like heterotrophs (but less efficiently)
+        const nutrients = this.environment.getFieldValue(
+            this.environment.nutrients,
+            this.x, this.y
+        );
+        
+        if (nutrients > 0.1) {
+            const uptakeRate = 1.0 * dt * this.cells.length;
+            const consumed = Math.min(nutrients, uptakeRate);
+            
+            this.environment.modifyFieldValue(
+                this.environment.nutrients,
+                this.x, this.y,
+                -consumed
+            );
+            
+            this.energy += consumed * 3;
+        }
+    }
+    
+    consumeNutrients(dt, tempFactor = 1) {
         // Active transport of glucose across membrane
         
         const nutrients = this.environment.getFieldValue(
@@ -195,7 +262,7 @@ export class Organism {
         );
         
         if (nutrients > 0.1) {
-            const uptakeRate = 2.0 * dt * this.cells.length * this.genome.nutrientEfficiency;
+            const uptakeRate = 2.0 * dt * this.cells.length * this.genome.nutrientEfficiency * tempFactor;
             const consumed = Math.min(nutrients, uptakeRate);
             
             // Consume nutrients from environment
@@ -222,7 +289,7 @@ export class Organism {
         }
     }
     
-    cellularRespiration(dt) {
+    cellularRespiration(dt, tempFactor = 1) {
         // Aerobic respiration: C6H12O6 + 6 O2 → 6 CO2 + 6 H2O + 32 ATP
         // FUTURE IMPROVEMENT: Model actual electron transport chain
         // FUTURE IMPROVEMENT: Proton gradient and ATP synthase
@@ -233,7 +300,7 @@ export class Organism {
         );
         
         if (oxygen > 0.01 && this.energy > 10) {
-            const respirationRate = 1.0 * dt * this.cells.length;
+            const respirationRate = 1.0 * dt * this.cells.length * tempFactor;
             const oxygenUsed = Math.min(oxygen * 0.1, respirationRate);
             
             // Consume O2
@@ -340,6 +407,37 @@ export class Organism {
         };
     }
     
+    // NEW: Multicellular growth through cell division
+    attemptCellDivision() {
+        if (this.cells.length >= this.genome.maxCells) return;
+        if (this.energy < this.genome.cellDivisionThreshold) return;
+        if (this.timeSinceLastDivision < this.cellDivisionCooldown) return;
+        
+        // Find a cell to divide
+        const divididingCell = this.cells[Math.floor(Math.random() * this.cells.length)];
+        
+        // Cell division costs energy
+        const divisionCost = 40;
+        this.energy -= divisionCost;
+        
+        // Create new cell adjacent to dividing cell
+        const angle = Math.random() * Math.PI * 2;
+        const distance = divididingCell.radius * 1.8;
+        const newCell = new Cell(
+            divididingCell.relX + Math.cos(angle) * distance,
+            divididingCell.relY + Math.sin(angle) * distance,
+            this.type
+        );
+        
+        // New cell inherits some properties
+        newCell.atp = divididingCell.atp * 0.5;
+        divididingCell.atp *= 0.5;
+        
+        this.cells.push(newCell);
+        this.updatePhysicalProperties();
+        this.timeSinceLastDivision = 0;
+    }
+    
     checkReproduction() {
         if (this.energy > this.reproductionThreshold) {
             this.reproduce();
@@ -362,10 +460,17 @@ export class Organism {
         offspring.generation = this.generation + 1;
         offspring.energy = this.reproductionCost * 0.8;
         
-        // For multicellular organisms, may split into two
+        // For multicellular organisms, split cells more realistically
         if (this.cells.length > 1) {
             const splitPoint = Math.floor(this.cells.length / 2);
             offspring.cells = this.cells.splice(splitPoint);
+            
+            // Reposition cells to be centered around new organism
+            for (const cell of offspring.cells) {
+                cell.relX += (offspring.x - this.x);
+                cell.relY += (offspring.y - this.y);
+            }
+            
             this.updatePhysicalProperties();
         }
         
