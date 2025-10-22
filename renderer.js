@@ -21,6 +21,13 @@ export class Renderer {
         // IMPROVEMENT: Minimap
         this.minimapSize = 150;
         this.showMinimap = true;
+        
+        // NEW: Particle effects system
+        this.particles = [];
+        
+        // NEW: Performance optimization
+        this.lastFrameTime = performance.now();
+        this.fps = 60;
     }
     
     screenToWorld(screenX, screenY) {
@@ -65,8 +72,107 @@ export class Renderer {
         this.zoomLevel += (this.targetZoom - this.zoomLevel) * this.cameraSmoothing;
     }
     
+    // NEW: Add particle effect
+    addParticle(x, y, type, data = {}) {
+        this.particles.push({
+            x, y, type,
+            life: 1.0,
+            maxLife: data.maxLife || 1.0,
+            velocity: data.velocity || { x: 0, y: 0 },
+            color: data.color || 'rgba(255, 255, 255, 0.8)',
+            size: data.size || 3,
+            ...data
+        });
+    }
+    
+    // NEW: Update and render particles
+    updateParticles(dt) {
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+            const particle = this.particles[i];
+            
+            // Update life
+            particle.life -= dt / particle.maxLife;
+            
+            // Update position
+            particle.x += particle.velocity.x * dt;
+            particle.y += particle.velocity.y * dt;
+            
+            // Apply drag
+            particle.velocity.x *= 0.98;
+            particle.velocity.y *= 0.98;
+            
+            // Remove dead particles
+            if (particle.life <= 0) {
+                this.particles.splice(i, 1);
+            }
+        }
+    }
+    
+    // NEW: Render particles
+    renderParticles() {
+        const ctx = this.ctx;
+        
+        for (const particle of this.particles) {
+            const alpha = particle.life;
+            
+            if (particle.type === 'division') {
+                // Cell division sparkle
+                ctx.globalAlpha = alpha * 0.8;
+                ctx.beginPath();
+                ctx.arc(particle.x, particle.y, particle.size / this.zoomLevel, 0, Math.PI * 2);
+                const gradient = ctx.createRadialGradient(
+                    particle.x, particle.y, 0,
+                    particle.x, particle.y, particle.size / this.zoomLevel
+                );
+                gradient.addColorStop(0, 'rgba(255, 255, 200, 1)');
+                gradient.addColorStop(1, 'rgba(150, 255, 150, 0)');
+                ctx.fillStyle = gradient;
+                ctx.fill();
+                
+            } else if (particle.type === 'energy') {
+                // Energy transfer particle
+                ctx.globalAlpha = alpha * 0.6;
+                ctx.beginPath();
+                ctx.arc(particle.x, particle.y, particle.size / this.zoomLevel, 0, Math.PI * 2);
+                ctx.fillStyle = particle.color;
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.lineWidth = 0.5 / this.zoomLevel;
+                ctx.stroke();
+                
+            } else if (particle.type === 'stress') {
+                // Stress indicator
+                ctx.globalAlpha = alpha * 0.5;
+                ctx.beginPath();
+                ctx.arc(particle.x, particle.y, particle.size / this.zoomLevel, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 150, 0, 0.8)';
+                ctx.fill();
+                
+            } else if (particle.type === 'apoptosis') {
+                // Cell death fragments
+                ctx.globalAlpha = alpha * 0.7;
+                ctx.fillStyle = 'rgba(150, 50, 50, 0.8)';
+                ctx.fillRect(
+                    particle.x - particle.size / (2 * this.zoomLevel),
+                    particle.y - particle.size / (2 * this.zoomLevel),
+                    particle.size / this.zoomLevel,
+                    particle.size / this.zoomLevel
+                );
+            }
+        }
+        
+        ctx.globalAlpha = 1.0;
+    }
+    
     render() {
         const ctx = this.ctx;
+        const currentTime = performance.now();
+        const dt = (currentTime - this.lastFrameTime) / 1000;
+        this.lastFrameTime = currentTime;
+        this.fps = 1 / dt;
+        
+        // Update particles
+        this.updateParticles(dt);
         
         // Update smooth camera
         this.updateCamera();
@@ -83,6 +189,9 @@ export class Renderer {
         ctx.scale(this.zoomLevel, this.zoomLevel);
         ctx.translate(-this.cameraX, -this.cameraY);
         
+        // Calculate view bounds for culling
+        const viewBounds = this.getViewBounds();
+        
         // Render based on visualization mode
         if (this.visualizationMode === 'normal') {
             this.renderChemicalField();
@@ -94,10 +203,16 @@ export class Renderer {
             this.renderEnergyVisualization();
         }
         
-        // Render organisms
+        // Render organisms (with culling)
         for (const organism of this.environment.organisms) {
-            this.renderOrganism(organism);
+            // Performance: Only render organisms in view
+            if (this.isInView(organism, viewBounds)) {
+                this.renderOrganism(organism);
+            }
         }
+        
+        // Render particles
+        this.renderParticles();
         
         // Render selection
         if (this.environment.selectedOrganism) {
@@ -113,6 +228,40 @@ export class Renderer {
         
         // Render mode indicator
         this.renderModeIndicator();
+        
+        // NEW: Render FPS counter
+        if (this.zoomLevel > 1.5) {
+            this.renderFPS();
+        }
+    }
+    
+    // NEW: Calculate view bounds for culling
+    getViewBounds() {
+        const margin = 100; // Extra margin for smooth transitions
+        return {
+            minX: this.cameraX - (this.canvas.width / (2 * this.zoomLevel)) - margin,
+            maxX: this.cameraX + (this.canvas.width / (2 * this.zoomLevel)) + margin,
+            minY: this.cameraY - (this.canvas.height / (2 * this.zoomLevel)) - margin,
+            maxY: this.cameraY + (this.canvas.height / (2 * this.zoomLevel)) + margin
+        };
+    }
+    
+    // NEW: Check if organism is in view
+    isInView(organism, bounds) {
+        const margin = organism.radius * 2;
+        return organism.x + margin > bounds.minX &&
+               organism.x - margin < bounds.maxX &&
+               organism.y + margin > bounds.minY &&
+               organism.y - margin < bounds.maxY;
+    }
+    
+    // NEW: Render FPS counter
+    renderFPS() {
+        const ctx = this.ctx;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+        ctx.font = '10px Space Mono, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(`${Math.round(this.fps)} FPS`, this.canvas.width - 10, this.canvas.height - 10);
     }
     
     renderFieldVisualization(field, color) {
@@ -285,15 +434,16 @@ export class Renderer {
         ctx.restore();
     }
     
-    // NEW: Calculate smooth outline around organism's cells using field-based approach
+    // NEW: Calculate smooth outline around organism's cells using metaball-inspired approach
     calculateMembraneOutline(organism) {
         const points = [];
-        const sampleCount = Math.min(64, 24 + organism.cells.length * 8); // More samples for complex shapes
+        const sampleCount = Math.min(32, 12 + organism.cells.length * 4); // More points for larger organisms
+        const membraneDistance = 1.4; // Distance multiplier from cell centers
         
         // For single cell, just create circle
         if (organism.cells.length === 1) {
             const cell = organism.cells[0];
-            const radius = cell.radius * 1.4;
+            const radius = cell.radius * membraneDistance;
             for (let i = 0; i < sampleCount; i++) {
                 const angle = (i / sampleCount) * Math.PI * 2;
                 points.push({
@@ -304,90 +454,46 @@ export class Renderer {
             return points;
         }
         
-        // For multicellular, use proper metaball field approach
-        // Metaballs: field(p) = Σ(r_i / distance_i)^2, membrane at threshold
-        const membraneThreshold = 0.5; // Critical field strength for membrane boundary
-        
-        // Calculate center of mass and max extent
-        let centerX = 0, centerY = 0;
-        for (const cell of organism.cells) {
-            centerX += cell.relX;
-            centerY += cell.relY;
-        }
-        centerX /= organism.cells.length;
-        centerY /= organism.cells.length;
-        
-        // Find maximum extent to set search bounds
-        let maxExtent = 0;
-        for (const cell of organism.cells) {
-            const dist = Math.sqrt(
-                Math.pow(cell.relX - centerX, 2) + 
-                Math.pow(cell.relY - centerY, 2)
-            ) + cell.radius * 2;
-            maxExtent = Math.max(maxExtent, dist);
-        }
-        
-        // Sample points around the organism
+        // For multicellular, create smooth hull around all cells
+        // Sample points around the entire organism
         for (let i = 0; i < sampleCount; i++) {
             const angle = (i / sampleCount) * Math.PI * 2;
             const direction = { x: Math.cos(angle), y: Math.sin(angle) };
             
-            // Binary search to find membrane boundary
-            let minDist = 0;
-            let maxDist = maxExtent * 1.8;
-            let bestDist = maxDist;
+            // Find the furthest cell in this direction
+            let maxDist = 0;
+            let furthestPoint = { x: organism.x, y: organism.y };
             
-            // More iterations for better accuracy
-            for (let iteration = 0; iteration < 15; iteration++) {
-                const testDist = (minDist + maxDist) / 2;
-                const testX = organism.x + centerX + direction.x * testDist;
-                const testY = organism.y + centerY + direction.y * testDist;
+            for (const cell of organism.cells) {
+                const cellX = organism.x + cell.relX;
+                const cellY = organism.y + cell.relY;
                 
-                // Calculate metaball field: sum of (r/d)^2 for all cells
-                let fieldStrength = 0;
-                for (const cell of organism.cells) {
-                    const cellX = organism.x + cell.relX;
-                    const cellY = organism.y + cell.relY;
-                    const dx = testX - cellX;
-                    const dy = testY - cellY;
-                    const distance = Math.sqrt(dx * dx + dy * dy);
-                    
-                    // Avoid division by zero
-                    if (distance < 0.1) {
-                        fieldStrength = 10; // Inside cell
-                        break;
-                    }
-                    
-                    // Metaball contribution: (radius/distance)^2
-                    // Each cell projects a field that falls off with distance
-                    const influence = Math.pow(cell.radius * 1.3 / distance, 2);
-                    fieldStrength += influence;
+                // Project cell onto direction vector
+                const dx = cellX - organism.x;
+                const dy = cellY - organism.y;
+                const projection = dx * direction.x + dy * direction.y;
+                
+                // Distance including cell radius
+                const dist = projection + cell.radius * membraneDistance;
+                
+                if (dist > maxDist) {
+                    maxDist = dist;
+                    furthestPoint = {
+                        x: organism.x + direction.x * dist,
+                        y: organism.y + direction.y * dist
+                    };
                 }
-                
-                // Search for the point where field strength equals threshold
-                if (fieldStrength > membraneThreshold) {
-                    maxDist = testDist; // Inside membrane, move out
-                } else {
-                    minDist = testDist; // Outside membrane, move in
-                }
-                
-                bestDist = testDist;
             }
             
-            points.push({
-                x: organism.x + centerX + direction.x * bestDist,
-                y: organism.y + centerY + direction.y * bestDist
-            });
+            points.push(furthestPoint);
         }
         
-        // Smooth the points for organic appearance
-        return this.smoothMembranePoints(points, 3);
+        // Smooth the points
+        return this.smoothMembranePoints(points, 2);
     }
     
     // NEW: Smooth membrane points for organic appearance
     smoothMembranePoints(points, iterations) {
-        if (points.length < 3) return points;
-        
         let smoothed = [...points];
         
         for (let iter = 0; iter < iterations; iter++) {
@@ -398,10 +504,10 @@ export class Renderer {
                 const current = smoothed[i];
                 const next = smoothed[(i + 1) % smoothed.length];
                 
-                // Weighted average with more weight on current point to preserve shape
+                // Average with neighbors
                 newPoints.push({
-                    x: (prev.x + current.x * 4 + next.x) / 6,
-                    y: (prev.y + current.y * 4 + next.y) / 6
+                    x: (prev.x + current.x * 2 + next.x) / 4,
+                    y: (prev.y + current.y * 2 + next.y) / 4
                 });
             }
             
@@ -524,6 +630,24 @@ export class Renderer {
     renderOrganism(organism) {
         const ctx = this.ctx;
         
+        // NEW: Check if organism recently divided (visual feedback)
+        if (organism.timeSinceLastDivision < 2 && organism.cells.length > 1) {
+            // Glow effect for recent division
+            const glowIntensity = 1 - (organism.timeSinceLastDivision / 2);
+            ctx.globalAlpha = glowIntensity * 0.3;
+            ctx.beginPath();
+            ctx.arc(organism.x, organism.y, organism.radius * 1.5, 0, Math.PI * 2);
+            const gradient = ctx.createRadialGradient(
+                organism.x, organism.y, organism.radius * 0.8,
+                organism.x, organism.y, organism.radius * 1.5
+            );
+            gradient.addColorStop(0, 'rgba(150, 255, 150, 0)');
+            gradient.addColorStop(1, 'rgba(150, 255, 150, 0.8)');
+            ctx.fillStyle = gradient;
+            ctx.fill();
+            ctx.globalAlpha = 1.0;
+        }
+        
         // NEW: Draw dynamic membrane outline for organism
         if (organism.cells.length > 0) {
             this.renderOrganismMembrane(organism);
@@ -602,7 +726,7 @@ export class Renderer {
             }
         }
         
-        // NEW: Draw cell connections with activity visualization
+        // NEW: Draw cell connections with enhanced activity visualization
         if (organism.cells.length > 1) {
             ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
             ctx.lineWidth = 1.5 / this.zoomLevel;
@@ -628,23 +752,27 @@ export class Renderer {
                         ctx.lineTo(x2, y2);
                         ctx.stroke();
                         
-                        // NEW: Visualize gap junction activity (ATP sharing)
+                        // NEW: Enhanced gap junction activity visualization
                         if (this.zoomLevel > 0.7) {
                             const atpGradient = Math.abs(cell1.atp - cell2.atp);
                             if (atpGradient > 20) {
-                                // Show ATP flow direction
                                 const flowIntensity = Math.min(1, atpGradient / 100);
-                                ctx.globalAlpha = 0.3 * flowIntensity;
+                                const flowDirection = cell1.atp > cell2.atp ? 1 : -1;
                                 
-                                // Animated particles flowing
-                                const phase = (Date.now() / 500) % 1;
-                                const particleX = x1 + (x2 - x1) * phase;
-                                const particleY = y1 + (y2 - y1) * phase;
-                                
-                                ctx.beginPath();
-                                ctx.arc(particleX, particleY, 2 / this.zoomLevel, 0, Math.PI * 2);
-                                ctx.fillStyle = 'rgba(100, 200, 255, 0.8)';
-                                ctx.fill();
+                                // Multiple flowing particles for stronger gradients
+                                const particleCount = Math.ceil(flowIntensity * 3);
+                                for (let p = 0; p < particleCount; p++) {
+                                    const phase = ((Date.now() / 500) + (p * 0.33)) % 1;
+                                    const t = flowDirection > 0 ? phase : (1 - phase);
+                                    const particleX = x1 + (x2 - x1) * t;
+                                    const particleY = y1 + (y2 - y1) * t;
+                                    
+                                    ctx.globalAlpha = 0.4 * flowIntensity;
+                                    ctx.beginPath();
+                                    ctx.arc(particleX, particleY, 2 / this.zoomLevel, 0, Math.PI * 2);
+                                    ctx.fillStyle = 'rgba(100, 220, 255, 0.9)';
+                                    ctx.fill();
+                                }
                             }
                         }
                     }
@@ -658,6 +786,13 @@ export class Renderer {
             const x = organism.x + cell.relX;
             const y = organism.y + cell.relY;
             
+            // NEW: Pulse effect during mitosis
+            let radiusMultiplier = 1.0;
+            if (cell.cyclePhase === 'M') {
+                const pulsePhase = cell.cycleProgress;
+                radiusMultiplier = 1.0 + Math.sin(pulsePhase * Math.PI) * 0.15;
+            }
+            
             // NEW: Visual indicator for apoptotic cells
             if (cell.isApoptotic) {
                 ctx.globalAlpha = 0.5;
@@ -670,33 +805,40 @@ export class Renderer {
             
             // Cell membrane
             ctx.beginPath();
-            ctx.arc(x, y, cell.radius, 0, Math.PI * 2);
+            ctx.arc(x, y, cell.radius * radiusMultiplier, 0, Math.PI * 2);
             
-            // NEW: Color based on differentiation role
+            // NEW: Enhanced color based on differentiation role and health
+            const healthFactor = Math.min(1, cell.atp / 100);
+            
             if (organism.type === 'photosynthetic') {
-                const greenness = Math.min(255, organism.energy * 2);
+                const greenness = Math.min(255, 100 + healthFactor * 155);
                 ctx.fillStyle = `rgba(0, ${greenness}, 50, 0.8)`;
             } else if (organism.type === 'decomposer') {
-                const brownness = Math.min(180, organism.energy * 1.5);
+                const brownness = Math.min(180, 80 + healthFactor * 100);
                 ctx.fillStyle = `rgba(${brownness}, ${brownness * 0.7}, 50, 0.8)`;
             } else {
-                const redness = Math.min(255, organism.energy * 2);
+                const redness = Math.min(255, 100 + healthFactor * 155);
                 ctx.fillStyle = `rgba(${redness}, 100, 100, 0.8)`;
             }
             
-            // NEW: Modify color based on cell role
+            // NEW: Modify color based on cell role with better visual distinction
             if (cell.cellRole === 'protective' && cell.differentiationLevel > 0.2) {
-                // Protective cells are darker (more pigmented)
-                ctx.fillStyle = ctx.fillStyle.replace('0.8)', '0.9)');
+                ctx.fillStyle = ctx.fillStyle.replace('0.8)', '0.95)');
+                // Add darker border for protective cells
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+                ctx.shadowBlur = 2 / this.zoomLevel;
             } else if (cell.cellRole === 'metabolic' && cell.differentiationLevel > 0.2) {
-                // Metabolic cells are brighter (more active)
                 const currentColor = ctx.fillStyle;
-                const brightness = 1.2;
+                const brightness = 1.3;
                 ctx.fillStyle = currentColor.replace(/rgba\((\d+),\s*(\d+),/, 
                     (match, r, g) => `rgba(${Math.min(255, r * brightness)}, ${Math.min(255, g * brightness)},`);
+                // Add warm glow for metabolic cells
+                ctx.shadowColor = 'rgba(255, 200, 100, 0.3)';
+                ctx.shadowBlur = 4 / this.zoomLevel;
             }
             
             ctx.fill();
+            ctx.shadowBlur = 0;
             
             // NEW: Stress indicator - yellow glow for stressed cells
             if (cell.stressLevel > 20 && this.zoomLevel > 0.5) {
@@ -710,20 +852,25 @@ export class Renderer {
             
             // NEW: HSP indicator - blue shimmer for protected cells
             if (cell.heatShockProteins > 40 && this.zoomLevel > 0.5) {
-                ctx.globalAlpha = 0.3;
+                const shimmerPhase = (Date.now() / 1000) % 1;
+                ctx.globalAlpha = 0.3 + shimmerPhase * 0.2;
                 ctx.beginPath();
-                ctx.arc(x, y, cell.radius * 1.1, 0, Math.PI * 2);
+                ctx.arc(x, y, cell.radius * (1.1 + shimmerPhase * 0.1), 0, Math.PI * 2);
                 ctx.strokeStyle = 'rgba(100, 200, 255, 0.6)';
                 ctx.lineWidth = 2 / this.zoomLevel;
                 ctx.stroke();
                 ctx.globalAlpha = 1.0;
             }
             
-            // NEW: Membrane health and electrical activity indicator
+            // NEW: Enhanced membrane health and electrical activity indicator
             const healthRatio = cell.membraneIntegrity;
-            const electricalActivity = (cell.membranePotential + 70) / 70; // 0-1 scale
+            const electricalActivity = (cell.membranePotential + 70) / 70;
+            
+            // Pulsing effect for high electrical activity
+            const electricPulse = electricalActivity > 0.9 ? (1 + Math.sin(Date.now() / 200) * 0.1) : 1;
+            
             ctx.strokeStyle = `rgba(${255 * (1 - electricalActivity)}, ${255 * healthRatio}, ${255 * electricalActivity}, ${0.3 + healthRatio * 0.4})`;
-            ctx.lineWidth = 1.5 / this.zoomLevel;
+            ctx.lineWidth = (1.5 * electricPulse) / this.zoomLevel;
             ctx.stroke();
             
             // Nucleus (simplified)
@@ -732,26 +879,38 @@ export class Renderer {
             ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
             ctx.fill();
             
-            // NEW: Show cell cycle phase with colored ring
+            // NEW: Show cell cycle phase with enhanced colored ring
             if (this.zoomLevel > 0.6 && cell.cyclePhase !== 'G1') {
                 const phaseColors = {
-                    'S': 'rgba(100, 150, 255, 0.6)',
-                    'G2': 'rgba(150, 100, 255, 0.6)',
-                    'M': 'rgba(255, 150, 100, 0.6)'
+                    'S': 'rgba(100, 150, 255, 0.8)',
+                    'G2': 'rgba(150, 100, 255, 0.8)',
+                    'M': 'rgba(255, 150, 100, 0.9)'
                 };
                 
                 ctx.strokeStyle = phaseColors[cell.cyclePhase] || 'rgba(255, 255, 255, 0.6)';
-                ctx.lineWidth = 2 / this.zoomLevel;
+                ctx.lineWidth = 2.5 / this.zoomLevel;
                 ctx.beginPath();
-                ctx.arc(x, y, cell.radius * 1.2, 0, Math.PI * 2 * cell.cycleProgress);
+                ctx.arc(x, y, cell.radius * 1.2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cell.cycleProgress);
                 ctx.stroke();
+                
+                // Add glow during mitosis
+                if (cell.cyclePhase === 'M' && cell.cycleProgress > 0.7) {
+                    ctx.globalAlpha = (cell.cycleProgress - 0.7) / 0.3;
+                    ctx.beginPath();
+                    ctx.arc(x, y, cell.radius * 1.4, 0, Math.PI * 2);
+                    ctx.strokeStyle = 'rgba(255, 255, 150, 0.8)';
+                    ctx.lineWidth = 3 / this.zoomLevel;
+                    ctx.stroke();
+                    ctx.globalAlpha = 1.0;
+                }
             }
             
-            // NEW: Show ROS level as red glow when high
+            // NEW: Show ROS level as animated red glow when high
             if (cell.rosLevel > 10 && this.zoomLevel > 0.5) {
-                ctx.globalAlpha = Math.min(0.4, cell.rosLevel / 50);
+                const rosPulse = Math.sin(Date.now() / 300 + cell.relX) * 0.5 + 0.5;
+                ctx.globalAlpha = Math.min(0.4, cell.rosLevel / 50) * (0.5 + rosPulse * 0.5);
                 ctx.beginPath();
-                ctx.arc(x, y, cell.radius * 1.5, 0, Math.PI * 2);
+                ctx.arc(x, y, cell.radius * (1.5 + rosPulse * 0.2), 0, Math.PI * 2);
                 ctx.fillStyle = 'rgba(255, 100, 0, 0.5)';
                 ctx.fill();
                 ctx.globalAlpha = 1.0;
@@ -773,22 +932,29 @@ export class Renderer {
                 }
             }
             
-            // NEW: Visualize signaling molecule release
+            // NEW: Enhanced signaling molecule visualization
             if (cell.signalingMolecules > 5 && this.zoomLevel > 0.6) {
                 const signalIntensity = Math.min(1, cell.signalingMolecules / 20);
-                ctx.globalAlpha = 0.2 * signalIntensity;
                 
-                // Pulsing glow
-                const pulseScale = 1 + Math.sin(Date.now() / 300) * 0.2;
-                ctx.beginPath();
-                ctx.arc(x, y, cell.radius * 2 * pulseScale, 0, Math.PI * 2);
-                
-                if (cell.isApoptotic) {
-                    ctx.fillStyle = 'rgba(255, 150, 0, 0.3)';
-                } else {
-                    ctx.fillStyle = 'rgba(150, 255, 150, 0.3)';
+                // Multiple pulsing rings
+                for (let ring = 0; ring < 3; ring++) {
+                    const ringPhase = ((Date.now() / 800) + (ring * 0.33)) % 1;
+                    const ringRadius = cell.radius * (2 + ringPhase * 1.5);
+                    const ringAlpha = (1 - ringPhase) * 0.3 * signalIntensity;
+                    
+                    ctx.globalAlpha = ringAlpha;
+                    ctx.beginPath();
+                    ctx.arc(x, y, ringRadius, 0, Math.PI * 2);
+                    
+                    if (cell.isApoptotic) {
+                        ctx.strokeStyle = 'rgba(255, 150, 0, 0.8)';
+                    } else {
+                        ctx.strokeStyle = 'rgba(150, 255, 150, 0.8)';
+                    }
+                    ctx.lineWidth = (2 - ring * 0.5) / this.zoomLevel;
+                    ctx.stroke();
                 }
-                ctx.fill();
+                
                 ctx.globalAlpha = 1.0;
             }
             
@@ -802,7 +968,6 @@ export class Renderer {
                     const dist = Math.sqrt(dx * dx + dy * dy);
                     
                     if (dist < cell.radius * 2.5) {
-                        // Show active communication
                         const communicationActivity = Math.abs(cell.atp - otherCell.atp) / 100;
                         if (communicationActivity > 0.2) {
                             ctx.globalAlpha = 0.3 * communicationActivity;

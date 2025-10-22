@@ -37,6 +37,9 @@ export class Environment {
         // Event logging system
         this.events = [];
         this.simulationTime = 0;
+        
+        // NEW: Reference to renderer for particle effects
+        this.renderer = null;
     }
     
     initializeGrid() {

@@ -21,6 +21,9 @@ class Simulation {
         this.renderer = new Renderer(this.canvas, this.ctx, this.environment);
         this.ui = new UI(this);
         
+        // NEW: Link renderer to environment for particle effects
+        this.environment.renderer = this.renderer;
+        
         // Simulation state
         this.isRunning = true;
         this.speed = 1.0;

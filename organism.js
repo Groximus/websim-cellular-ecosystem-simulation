@@ -599,7 +599,7 @@ export class Organism {
         }
         
         // Cell division costs energy (reduced cost)
-        const divisionCost = 25; // Reduced from 30
+        const divisionCost = 25;
         this.energy -= divisionCost;
         
         // Create new cell adjacent to dividing cell
@@ -633,6 +633,30 @@ export class Organism {
         this.cells.push(newCell);
         this.updatePhysicalProperties();
         this.timeSinceLastDivision = 0;
+        
+        // NEW: Create particle effects for cell division
+        if (this.environment && this.environment.renderer) {
+            const worldX = this.x + dividingCell.relX;
+            const worldY = this.y + dividingCell.relY;
+            
+            // Sparkle particles
+            for (let i = 0; i < 8; i++) {
+                const angle = (i / 8) * Math.PI * 2;
+                const speed = 20 + Math.random() * 30;
+                this.environment.renderer.addParticle(
+                    worldX, worldY,
+                    'division',
+                    {
+                        velocity: {
+                            x: Math.cos(angle) * speed,
+                            y: Math.sin(angle) * speed
+                        },
+                        size: 4,
+                        maxLife: 0.8
+                    }
+                );
+            }
+        }
         
         // Log major growth milestones only
         if (this.environment) {
