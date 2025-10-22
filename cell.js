@@ -225,7 +225,31 @@ export class Cell {
         }
         
         // Accumulate stress
+        const previousStress = this.stressLevel;
         this.stressLevel += environmentalStress * dt;
+        
+        // NEW: Create stress particles when stress increases significantly
+        if (this.organism && this.organism.environment && this.organism.environment.renderer) {
+            if (this.stressLevel > previousStress + 5 && Math.random() < 0.15) {
+                const worldX = this.organism.x + this.relX;
+                const worldY = this.organism.y + this.relY;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 20 + Math.random() * 20;
+                
+                this.organism.environment.renderer.addParticle(
+                    worldX, worldY,
+                    'stress',
+                    {
+                        velocity: {
+                            x: Math.cos(angle) * speed,
+                            y: Math.sin(angle) * speed
+                        },
+                        size: 4,
+                        maxLife: 0.5
+                    }
+                );
+            }
+        }
         
         // Stress naturally decays if conditions improve
         this.stressLevel *= Math.pow(0.95, dt);
@@ -839,9 +863,32 @@ export class Cell {
         // - Membrane blebbing
         // - Controlled release of contents
         
-        this.radius *= Math.pow(0.95, dt); // Cell shrinkage
-        this.atp -= 10 * dt; // Energy depletion
-        this.membraneIntegrity -= 0.1 * dt; // Controlled membrane breakdown
+        this.radius *= Math.pow(0.95, dt);
+        this.atp -= 10 * dt;
+        this.membraneIntegrity -= 0.1 * dt;
+        
+        // NEW: Create apoptosis particle effects
+        if (this.organism && this.organism.environment && this.organism.environment.renderer) {
+            if (Math.random() < 0.1 && this.membraneIntegrity > 0.1) {
+                const worldX = this.organism.x + this.relX;
+                const worldY = this.organism.y + this.relY;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 10 + Math.random() * 15;
+                
+                this.organism.environment.renderer.addParticle(
+                    worldX, worldY,
+                    'apoptosis',
+                    {
+                        velocity: {
+                            x: Math.cos(angle) * speed,
+                            y: Math.sin(angle) * speed
+                        },
+                        size: 3,
+                        maxLife: 0.8
+                    }
+                );
+            }
+        }
         
         // Cell is marked for removal when small enough
         if (this.radius < 2 || this.membraneIntegrity < 0.05) {

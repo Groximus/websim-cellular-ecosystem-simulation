@@ -162,6 +162,26 @@ export class Environment {
                 this.modifyFieldValue(this.nutrients, x, y, nutrientRelease);
                 this.modifyFieldValue(this.waste, x, y, nutrientRelease * 0.2);
             }
+            
+            // NEW: Create decomposition particle effects
+            if (this.renderer && organism.cells.length > 1) {
+                for (let i = 0; i < 5; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 5 + Math.random() * 10;
+                    this.renderer.addParticle(
+                        worldX, worldY,
+                        'consumption',
+                        {
+                            velocity: {
+                                x: Math.cos(angle) * speed,
+                                y: Math.sin(angle) * speed
+                            },
+                            size: 3,
+                            maxLife: 1.2
+                        }
+                    );
+                }
+            }
         }
     }
     

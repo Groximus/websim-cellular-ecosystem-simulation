@@ -354,6 +354,25 @@ export class Organism {
                 this.x, this.y,
                 maxPhotosynthesis * 0.5 * dt
             );
+            
+            // NEW: Create photosynthesis particle effects
+            if (this.environment.renderer && Math.random() < 0.3 * maxPhotosynthesis && this.environment.lightIntensity > 0.5) {
+                const angle = Math.random() * Math.PI * 2;
+                const radius = this.radius * (0.5 + Math.random() * 0.5);
+                this.environment.renderer.addParticle(
+                    this.x + Math.cos(angle) * radius,
+                    this.y + Math.sin(angle) * radius,
+                    'photosynthesis',
+                    {
+                        velocity: {
+                            x: (Math.random() - 0.5) * 10,
+                            y: (Math.random() - 0.5) * 10 - 5
+                        },
+                        size: 6,
+                        maxLife: 0.6
+                    }
+                );
+            }
         }
         
         // FUTURE IMPROVEMENT: Separate light-dependent and light-independent reactions
@@ -431,6 +450,27 @@ export class Organism {
             );
             
             this.energy += consumed * 5 * this.genome.nutrientEfficiency;
+            
+            // NEW: Create consumption particle effects
+            if (this.environment.renderer && consumed > 0.5 && Math.random() < 0.2) {
+                for (let i = 0; i < 2; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const distance = this.radius * 1.2;
+                    this.environment.renderer.addParticle(
+                        this.x + Math.cos(angle) * distance,
+                        this.y + Math.sin(angle) * distance,
+                        'consumption',
+                        {
+                            velocity: {
+                                x: -Math.cos(angle) * 30,
+                                y: -Math.sin(angle) * 30
+                            },
+                            size: 4,
+                            maxLife: 0.4
+                        }
+                    );
+                }
+            }
         }
         
         // NEW: Enhanced predation with hunting behavior
@@ -438,8 +478,32 @@ export class Organism {
             const dist = Math.hypot(this.huntingTarget.x - this.x, this.huntingTarget.y - this.y);
             if (dist < this.radius + this.huntingTarget.radius) {
                 // Successful hunt
-                this.energy += this.huntingTarget.energy * 0.7;
+                const energyGained = this.huntingTarget.energy * 0.7;
+                this.energy += energyGained;
                 this.energyReserves += this.huntingTarget.energyReserves * 0.6;
+                
+                // NEW: Create dramatic consumption effect
+                if (this.environment.renderer) {
+                    for (let i = 0; i < 15; i++) {
+                        const angle = (i / 15) * Math.PI * 2;
+                        const speed = 40 + Math.random() * 30;
+                        this.environment.renderer.addParticle(
+                            this.huntingTarget.x,
+                            this.huntingTarget.y,
+                            'energy',
+                            {
+                                velocity: {
+                                    x: Math.cos(angle) * speed,
+                                    y: Math.sin(angle) * speed
+                                },
+                                color: 'rgba(255, 200, 100, 0.9)',
+                                size: 5,
+                                maxLife: 0.7
+                            }
+                        );
+                    }
+                }
+                
                 this.huntingTarget.isDead = true;
                 this.huntingTarget = null;
                 this.huntingCooldown = 10; // Rest after hunt
@@ -713,6 +777,8 @@ export class Organism {
     checkSurvival() {
         // Death conditions
         
+        const wasDead = this.isDead;
+        
         if (this.energy <= 0) {
             this.isDead = true;
         }
@@ -732,6 +798,30 @@ export class Organism {
         }
         if (!hasViableCell) {
             this.isDead = true;
+        }
+        
+        // NEW: Create death particles when organism dies
+        if (!wasDead && this.isDead && this.environment && this.environment.renderer) {
+            // Dramatic death effect
+            const particleCount = Math.min(30, 10 + this.cells.length * 3);
+            for (let i = 0; i < particleCount; i++) {
+                const angle = (i / particleCount) * Math.PI * 2 + Math.random() * 0.5;
+                const speed = 30 + Math.random() * 50;
+                const size = 3 + Math.random() * 5;
+                
+                this.environment.renderer.addParticle(
+                    this.x, this.y,
+                    'death',
+                    {
+                        velocity: {
+                            x: Math.cos(angle) * speed,
+                            y: Math.sin(angle) * speed
+                        },
+                        size: size,
+                        maxLife: 1.0 + Math.random() * 0.5
+                    }
+                );
+            }
         }
     }
     

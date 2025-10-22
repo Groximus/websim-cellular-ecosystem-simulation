@@ -158,6 +158,41 @@ export class Renderer {
                     particle.size / this.zoomLevel,
                     particle.size / this.zoomLevel
                 );
+            } else if (particle.type === 'photosynthesis') {
+                // Photosynthesis glow
+                ctx.globalAlpha = alpha * 0.5;
+                ctx.beginPath();
+                ctx.arc(particle.x, particle.y, particle.size / this.zoomLevel, 0, Math.PI * 2);
+                const gradient = ctx.createRadialGradient(
+                    particle.x, particle.y, 0,
+                    particle.x, particle.y, particle.size / this.zoomLevel
+                );
+                gradient.addColorStop(0, 'rgba(150, 255, 100, 1)');
+                gradient.addColorStop(1, 'rgba(50, 200, 50, 0)');
+                ctx.fillStyle = gradient;
+                ctx.fill();
+                
+            } else if (particle.type === 'consumption') {
+                // Nutrient consumption
+                ctx.globalAlpha = alpha * 0.4;
+                ctx.beginPath();
+                ctx.arc(particle.x, particle.y, particle.size / this.zoomLevel, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(100, 200, 255, 0.8)';
+                ctx.fill();
+                
+            } else if (particle.type === 'death') {
+                // Death explosion
+                ctx.globalAlpha = alpha * 0.6;
+                ctx.beginPath();
+                ctx.arc(particle.x, particle.y, particle.size / this.zoomLevel, 0, Math.PI * 2);
+                const gradient = ctx.createRadialGradient(
+                    particle.x, particle.y, 0,
+                    particle.x, particle.y, particle.size / this.zoomLevel
+                );
+                gradient.addColorStop(0, 'rgba(255, 100, 100, 1)');
+                gradient.addColorStop(1, 'rgba(100, 50, 50, 0)');
+                ctx.fillStyle = gradient;
+                ctx.fill();
             }
         }
         
