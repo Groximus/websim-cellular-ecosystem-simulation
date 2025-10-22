@@ -67,6 +67,15 @@ export class UI {
         document.getElementById('resetView').addEventListener('click', () => {
             this.simulation.renderer.resetView();
         });
+        
+        // IMPROVEMENT: Visualization mode controls
+        document.addEventListener('keydown', (e) => {
+            if (e.key === '1') this.simulation.renderer.setVisualizationMode('normal');
+            if (e.key === '2') this.simulation.renderer.setVisualizationMode('nutrients');
+            if (e.key === '3') this.simulation.renderer.setVisualizationMode('oxygen');
+            if (e.key === '4') this.simulation.renderer.setVisualizationMode('energy');
+            if (e.key === 'm') this.simulation.renderer.toggleMinimap();
+        });
     }
     
     updateStats() {
@@ -90,7 +99,7 @@ export class UI {
         const organism = this.simulation.environment.selectedOrganism;
         
         if (!organism) {
-            document.getElementById('organismInfo').innerHTML = 'Click an organism to see details';
+            document.getElementById('organismInfo').innerHTML = 'Click an organism to see details<br><br><small>Press 1-4 to change view<br>Press M to toggle minimap</small>';
             return;
         }
         
@@ -105,9 +114,17 @@ export class UI {
             <div><strong>Radius:</strong> ${info.radius}μm</div>
             <div><strong>Mass:</strong> ${info.mass}pg</div>
             <div><strong>Speed:</strong> ${info.speed}μm/s</div>
+            <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1);">
+                <strong>Genome:</strong><br>
+                <small>
+                Metabolic: ${organism.genome.metabolicRate.toFixed(2)}<br>
+                Efficiency: ${organism.genome.nutrientEfficiency.toFixed(2)}<br>
+                Max Speed: ${organism.genome.maxSpeed.toFixed(1)}<br>
+                Lifespan: ${organism.genome.lifespan.toFixed(0)}s
+                </small>
+            </div>
         `;
         
         document.getElementById('organismInfo').innerHTML = html;
     }
 }
-

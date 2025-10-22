@@ -140,6 +140,11 @@ export class Cell {
         // Membrane degrades slowly (lipid peroxidation, etc.)
         this.membraneIntegrity -= 0.001 * dt;
         
+        // Faster degradation at low ATP
+        if (this.atp < 10) {
+            this.membraneIntegrity -= 0.005 * dt;
+        }
+        
         // Repair with ATP
         if (this.atp > 10 && this.membraneIntegrity < 1.0) {
             const repair = 0.01 * dt;
@@ -149,7 +154,10 @@ export class Cell {
         
         this.membraneIntegrity = Math.max(0, Math.min(1, this.membraneIntegrity));
         
-        // FUTURE IMPROVEMENT: Membrane can rupture if integrity too low
+        // IMPROVEMENT: Membrane rupture causes rapid ATP loss
+        if (this.membraneIntegrity < 0.2) {
+            this.atp -= 10 * dt; // Rapid ATP leakage through damaged membrane
+        }
     }
     
     updateCellCycle(dt) {
@@ -168,4 +176,3 @@ export class Cell {
         }
     }
 }
-

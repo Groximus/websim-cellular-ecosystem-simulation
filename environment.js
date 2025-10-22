@@ -119,6 +119,31 @@ export class Environment {
         if (this.selectedOrganism === organism) {
             this.selectedOrganism = null;
         }
+        
+        // IMPROVEMENT: Decomposition - dead organisms become nutrient sources
+        if (organism.isDead) {
+            this.decomposeOrganism(organism);
+        }
+    }
+    
+    decomposeOrganism(organism) {
+        // Release stored energy and biomass back into environment
+        // Decomposition efficiency: ~60% of biomass becomes available nutrients
+        const nutrientRelease = organism.energy * 0.6 / organism.cells.length;
+        
+        for (const cell of organism.cells) {
+            const worldX = organism.x + cell.relX;
+            const worldY = organism.y + cell.relY;
+            
+            // Release nutrients in a radius around each cell
+            const radius = cell.radius * 3;
+            for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 4) {
+                const x = worldX + Math.cos(angle) * radius;
+                const y = worldY + Math.sin(angle) * radius;
+                this.modifyFieldValue(this.nutrients, x, y, nutrientRelease);
+                this.modifyFieldValue(this.waste, x, y, nutrientRelease * 0.2);
+            }
+        }
     }
     
     updateOrganismGrid(organism) {
@@ -314,4 +339,3 @@ export class Environment {
         this.nutrientDensity = density;
     }
 }
-

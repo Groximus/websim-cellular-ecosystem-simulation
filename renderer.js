@@ -9,10 +9,12 @@ export class Renderer {
         this.cameraY = environment.height / 2;
         this.zoom = 0.5;
         
-        // FUTURE IMPROVEMENT: Add minimap
-        // FUTURE IMPROVEMENT: Multiple visualization modes (heat maps, chemical gradients)
-        // FUTURE IMPROVEMENT: Particle effects for chemical diffusion
-        // FUTURE IMPROVEMENT: Cell membrane animation
+        // IMPROVEMENT: Visualization modes
+        this.visualizationMode = 'normal'; // 'normal', 'nutrients', 'oxygen', 'energy'
+        
+        // IMPROVEMENT: Minimap
+        this.minimapSize = 150;
+        this.showMinimap = true;
     }
     
     screenToWorld(screenX, screenY) {
@@ -65,9 +67,16 @@ export class Renderer {
         ctx.scale(this.zoom, this.zoom);
         ctx.translate(-this.cameraX, -this.cameraY);
         
-        // Render chemical fields as background
-        // FUTURE IMPROVEMENT: Shader-based rendering for smooth gradients
-        this.renderChemicalField();
+        // Render based on visualization mode
+        if (this.visualizationMode === 'normal') {
+            this.renderChemicalField();
+        } else if (this.visualizationMode === 'nutrients') {
+            this.renderFieldVisualization(this.environment.nutrients, 'green');
+        } else if (this.visualizationMode === 'oxygen') {
+            this.renderFieldVisualization(this.environment.oxygen, 'cyan');
+        } else if (this.visualizationMode === 'energy') {
+            this.renderEnergyVisualization();
+        }
         
         // Render organisms
         for (const organism of this.environment.organisms) {
@@ -80,6 +89,112 @@ export class Renderer {
         }
         
         ctx.restore();
+        
+        // IMPROVEMENT: Render minimap
+        if (this.showMinimap) {
+            this.renderMinimap();
+        }
+        
+        // Render mode indicator
+        this.renderModeIndicator();
+    }
+    
+    renderFieldVisualization(field, color) {
+        const ctx = this.ctx;
+        ctx.globalAlpha = 0.4;
+        
+        for (let y = 0; y < field.height; y++) {
+            for (let x = 0; x < field.width; x++) {
+                const value = field.data[y * field.width + x];
+                const intensity = Math.min(255, value * 30);
+                
+                if (color === 'green') {
+                    ctx.fillStyle = `rgb(0, ${intensity}, 0)`;
+                } else if (color === 'cyan') {
+                    ctx.fillStyle = `rgb(0, ${intensity}, ${intensity})`;
+                }
+                
+                ctx.fillRect(
+                    x * field.resolution,
+                    y * field.resolution,
+                    field.resolution,
+                    field.resolution
+                );
+            }
+        }
+        
+        ctx.globalAlpha = 1.0;
+    }
+    
+    renderEnergyVisualization() {
+        const ctx = this.ctx;
+        
+        // Create heat map of organism energy
+        for (const organism of this.environment.organisms) {
+            const energyRatio = Math.min(1, organism.energy / 200);
+            ctx.globalAlpha = 0.3;
+            ctx.beginPath();
+            ctx.arc(organism.x, organism.y, organism.radius * 2, 0, Math.PI * 2);
+            ctx.fillStyle = `rgb(${255 * energyRatio}, ${100 * (1 - energyRatio)}, 0)`;
+            ctx.fill();
+        }
+        
+        ctx.globalAlpha = 1.0;
+    }
+    
+    renderMinimap() {
+        const ctx = this.ctx;
+        const size = this.minimapSize;
+        const padding = 10;
+        const x = this.canvas.width - size - padding;
+        const y = padding;
+        
+        // Background
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+        ctx.fillRect(x, y, size, size);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x, y, size, size);
+        
+        // Scale
+        const scaleX = size / this.environment.width;
+        const scaleY = size / this.environment.height;
+        
+        // Draw organisms
+        for (const organism of this.environment.organisms) {
+            const px = x + organism.x * scaleX;
+            const py = y + organism.y * scaleY;
+            
+            ctx.fillStyle = organism.type === 'photosynthetic' ? 
+                'rgba(0, 255, 0, 0.6)' : 'rgba(255, 100, 100, 0.6)';
+            ctx.fillRect(px - 1, py - 1, 2, 2);
+        }
+        
+        // Camera viewport
+        const viewWidth = (this.canvas.width / this.zoom) * scaleX;
+        const viewHeight = (this.canvas.height / this.zoom) * scaleY;
+        const viewX = x + (this.cameraX - this.canvas.width / (2 * this.zoom)) * scaleX;
+        const viewY = y + (this.cameraY - this.canvas.height / (2 * this.zoom)) * scaleY;
+        
+        ctx.strokeStyle = 'rgba(255, 255, 0, 0.8)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(viewX, viewY, viewWidth, viewHeight);
+    }
+    
+    renderModeIndicator() {
+        const ctx = this.ctx;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+        ctx.font = '12px Space Mono, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Mode: ${this.visualizationMode}`, 10, 20);
+    }
+    
+    setVisualizationMode(mode) {
+        this.visualizationMode = mode;
+    }
+    
+    toggleMinimap() {
+        this.showMinimap = !this.showMinimap;
     }
     
     renderChemicalField() {
@@ -177,4 +292,3 @@ export class Renderer {
         // FUTURE IMPROVEMENT: Show metabolism diagram
     }
 }
-

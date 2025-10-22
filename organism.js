@@ -2,10 +2,13 @@ import { Cell } from './cell.js';
 import { Physics } from './physics.js';
 
 export class Organism {
-    constructor(x, y, type = 'heterotrophic') {
+    constructor(x, y, type = 'heterotrophic', genome = null) {
         this.x = x;
         this.y = y;
-        this.type = type; // 'photosynthetic' or 'heterotrophic'
+        this.type = type;
+        
+        // IMPROVEMENT: Genetic system with inheritable traits
+        this.genome = genome || this.createGenome();
         
         // Cells that make up this organism
         this.cells = [];
@@ -14,30 +17,69 @@ export class Organism {
         // Physical properties
         this.vx = (Math.random() - 0.5) * 20;
         this.vy = (Math.random() - 0.5) * 20;
-        this.radius = 0; // Calculated from cells
-        this.mass = 0; // Calculated from cells
+        this.radius = 0;
+        this.mass = 0;
         
         // Biological state
-        this.energy = 100; // ATP in relative units (FUTURE: use actual ATP molecules)
+        this.energy = 100;
         this.age = 0;
         this.generation = 1;
         this.isDead = false;
         
-        // Metabolism constants (based on real cell biology)
-        // FUTURE IMPROVEMENT: Add genetic variation in these constants
-        // FUTURE IMPROVEMENT: Mutations during cell division
-        this.baseMetabolicRate = type === 'photosynthetic' ? 0.5 : 1.0;
-        this.reproductionThreshold = 200; // Energy needed to reproduce
+        // Metabolism constants - now derived from genome
+        this.baseMetabolicRate = this.genome.metabolicRate;
+        this.reproductionThreshold = this.genome.reproductionThreshold;
         this.reproductionCost = 100;
         
         // Grid position for spatial partitioning
         this.gridX = 0;
         this.gridY = 0;
         
-        // Reference to environment (set when added)
+        // Reference to environment
         this.environment = null;
         
         this.updatePhysicalProperties();
+    }
+    
+    createGenome() {
+        // IMPROVEMENT: Genetic traits that can be inherited and mutated
+        return {
+            metabolicRate: this.type === 'photosynthetic' ? 0.5 : 1.0,
+            reproductionThreshold: 180 + Math.random() * 40,
+            maxSpeed: 45 + Math.random() * 10,
+            nutrientEfficiency: 0.8 + Math.random() * 0.4,
+            mutationRate: 0.05,
+            lifespan: 280 + Math.random() * 40
+        };
+    }
+    
+    mutateGenome(genome) {
+        // IMPROVEMENT: Random mutations during reproduction
+        const mutated = { ...genome };
+        
+        for (const trait in mutated) {
+            if (trait === 'mutationRate') continue;
+            
+            if (Math.random() < genome.mutationRate) {
+                const change = (Math.random() - 0.5) * 0.2;
+                mutated[trait] *= (1 + change);
+                
+                // Keep values in reasonable ranges
+                if (trait === 'metabolicRate') {
+                    mutated[trait] = Math.max(0.3, Math.min(2.0, mutated[trait]));
+                } else if (trait === 'reproductionThreshold') {
+                    mutated[trait] = Math.max(150, Math.min(300, mutated[trait]));
+                } else if (trait === 'maxSpeed') {
+                    mutated[trait] = Math.max(20, Math.min(80, mutated[trait]));
+                } else if (trait === 'nutrientEfficiency') {
+                    mutated[trait] = Math.max(0.5, Math.min(1.5, mutated[trait]));
+                } else if (trait === 'lifespan') {
+                    mutated[trait] = Math.max(200, Math.min(400, mutated[trait]));
+                }
+            }
+        }
+        
+        return mutated;
     }
     
     createInitialCell() {
@@ -145,8 +187,7 @@ export class Organism {
     }
     
     consumeNutrients(dt) {
-        // Active transport of glucose across membrane (requires ATP)
-        // FUTURE IMPROVEMENT: Implement Michaelis-Menten kinetics for uptake
+        // Active transport of glucose across membrane
         
         const nutrients = this.environment.getFieldValue(
             this.environment.nutrients,
@@ -154,7 +195,7 @@ export class Organism {
         );
         
         if (nutrients > 0.1) {
-            const uptakeRate = 2.0 * dt * this.cells.length;
+            const uptakeRate = 2.0 * dt * this.cells.length * this.genome.nutrientEfficiency;
             const consumed = Math.min(nutrients, uptakeRate);
             
             // Consume nutrients from environment
@@ -164,21 +205,17 @@ export class Organism {
                 -consumed
             );
             
-            // FUTURE IMPROVEMENT: Store as glycogen, not immediate ATP
-            // For now, simplified: nutrients directly become stored energy
-            this.energy += consumed * 5; // Each unit of glucose yields ~32 ATP in reality
+            this.energy += consumed * 5 * this.genome.nutrientEfficiency;
         }
         
         // Predation: consume nearby organisms
-        // FUTURE IMPROVEMENT: More sophisticated predator-prey dynamics
-        // FUTURE IMPROVEMENT: Engulfment mechanics (phagocytosis)
         const nearby = this.environment.getNearbyOrganisms(this.x, this.y, this.radius * 3);
         for (const prey of nearby) {
             if (prey !== this && prey.radius < this.radius * 0.7 && !prey.isDead) {
                 const dist = Math.hypot(prey.x - this.x, prey.y - this.y);
                 if (dist < this.radius + prey.radius) {
                     // Consume the prey
-                    this.energy += prey.energy * 0.7; // 70% efficiency
+                    this.energy += prey.energy * 0.7;
                     prey.isDead = true;
                 }
             }
@@ -228,10 +265,6 @@ export class Organism {
     move(dt) {
         if (!this.environment) return;
         
-        // FUTURE IMPROVEMENT: Implement chemotaxis (movement toward nutrients)
-        // FUTURE IMPROVEMENT: Phototaxis for photosynthetic organisms
-        // FUTURE IMPROVEMENT: Flagella-based propulsion with energy cost
-        
         // Random walk with biased movement toward favorable conditions
         const chemotaxisStrength = 50;
         
@@ -247,13 +280,12 @@ export class Organism {
         this.vy += (Math.random() - 0.5) * 30 * dt;
         
         // Drag (viscosity of medium)
-        // FUTURE IMPROVEMENT: Use real Stokes' law for viscous drag
         const drag = 0.95;
         this.vx *= drag;
         this.vy *= drag;
         
-        // Speed limit
-        const maxSpeed = 50;
+        // Speed limit based on genome
+        const maxSpeed = this.genome.maxSpeed;
         const speed = Math.hypot(this.vx, this.vy);
         if (speed > maxSpeed) {
             this.vx = (this.vx / speed) * maxSpeed;
@@ -264,8 +296,7 @@ export class Organism {
         this.x += this.vx * dt;
         this.y += this.vy * dt;
         
-        // Wrap around boundaries (toroidal world)
-        // FUTURE IMPROVEMENT: Add solid boundaries with collision response
+        // Wrap around boundaries
         if (this.x < 0) this.x += this.environment.width;
         if (this.x > this.environment.width) this.x -= this.environment.width;
         if (this.y < 0) this.y += this.environment.height;
@@ -316,25 +347,20 @@ export class Organism {
     }
     
     reproduce() {
-        // Binary fission (for unicellular) or budding (for multicellular)
-        // FUTURE IMPROVEMENT: Sexual reproduction with genetic recombination
-        // FUTURE IMPROVEMENT: Meiosis and gamete formation
-        // FUTURE IMPROVEMENT: Horizontal gene transfer (bacterial conjugation)
+        // Binary fission with genetic inheritance and mutation
         
         this.energy -= this.reproductionCost;
         
-        // Create offspring
+        // Create offspring with mutated genome
         const offspring = new Organism(
             this.x + (Math.random() - 0.5) * 30,
             this.y + (Math.random() - 0.5) * 30,
-            this.type
+            this.type,
+            this.mutateGenome(this.genome)
         );
         
         offspring.generation = this.generation + 1;
         offspring.energy = this.reproductionCost * 0.8;
-        
-        // Simple inheritance (FUTURE: actual genetic system)
-        offspring.baseMetabolicRate = this.baseMetabolicRate * (0.95 + Math.random() * 0.1);
         
         // For multicellular organisms, may split into two
         if (this.cells.length > 1) {
@@ -352,17 +378,25 @@ export class Organism {
     
     checkSurvival() {
         // Death conditions
-        // FUTURE IMPROVEMENT: Senescence (aging-related death)
-        // FUTURE IMPROVEMENT: Death from toxic waste buildup
-        // FUTURE IMPROVEMENT: Death from extreme temperature
         
         if (this.energy <= 0) {
             this.isDead = true;
         }
         
-        // Maximum age (Hayflick limit approximation)
-        const maxAge = 300; // seconds
-        if (this.age > maxAge) {
+        // Maximum age based on genome
+        if (this.age > this.genome.lifespan) {
+            this.isDead = true;
+        }
+        
+        // IMPROVEMENT: Check for cell membrane rupture
+        let hasViableCell = false;
+        for (const cell of this.cells) {
+            if (cell.membraneIntegrity > 0.2) {
+                hasViableCell = true;
+                break;
+            }
+        }
+        if (!hasViableCell) {
             this.isDead = true;
         }
     }
@@ -380,4 +414,3 @@ export class Organism {
         };
     }
 }
-
