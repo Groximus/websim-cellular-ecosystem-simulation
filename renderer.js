@@ -24,15 +24,10 @@ export class Renderer {
         
         // NEW: Particle effects system
         this.particles = [];
-        this.maxParticles = 100; // NEW: Limit particle count
         
         // NEW: Performance optimization
         this.lastFrameTime = performance.now();
         this.fps = 60;
-        
-        // NEW: Level of Detail thresholds
-        this.lodDistant = 150; // Distance at which to use simplified rendering
-        this.lodClose = 50; // Distance for full detail
     }
     
     screenToWorld(screenX, screenY) {
@@ -77,16 +72,8 @@ export class Renderer {
         this.zoomLevel += (this.targetZoom - this.zoomLevel) * this.cameraSmoothing;
     }
     
-    // NEW: Add particle effect with limit
+    // NEW: Add particle effect
     addParticle(x, y, type, data = {}) {
-        // Limit total particles for performance
-        if (this.particles.length >= this.maxParticles) {
-            this.particles.shift(); // Remove oldest
-        }
-        
-        // Reduce particle creation based on zoom level
-        if (this.zoomLevel < 0.4 && Math.random() > 0.3) return;
-        
         this.particles.push({
             x, y, type,
             life: 1.0,
@@ -402,18 +389,6 @@ export class Renderer {
         ctx.fillText(`Mode: ${this.visualizationMode}`, 10, 20);
     }
     
-    // NEW: Simplified organism distance check
-    getOrganismDistance(organism) {
-        return Math.hypot(organism.x - this.cameraX, organism.y - this.cameraY);
-    }
-    
-    // NEW: Determine level of detail for organism
-    getLOD(organism, distance) {
-        if (distance > this.lodDistant || this.zoomLevel < 0.3) return 0; // Minimal
-        if (distance > this.lodClose || this.zoomLevel < 0.6) return 1; // Simplified
-        return 2; // Full detail
-    }
-    
     // NEW: Render unified membrane outline for organism
     renderOrganismMembrane(organism) {
         const ctx = this.ctx;
@@ -442,7 +417,7 @@ export class Renderer {
         // Adjust opacity based on health and integrity
         const opacity = 0.3 + (healthRatio * 0.3) + (avgIntegrity * 0.2);
         
-        // Check for membrane collisions with other organisms (simplified)
+        // Check for membrane collisions with other organisms
         const nearbyOrganisms = this.environment.organisms.filter(other => 
             other !== organism && !other.isDead &&
             Math.hypot(other.x - organism.x, other.y - organism.y) < (organism.radius + other.radius) * 2.5
@@ -451,10 +426,10 @@ export class Renderer {
         // Draw membrane outline
         ctx.save();
         
-        // Outer glow for collision visualization (reduced intensity)
-        if (nearbyOrganisms.length > 0 && this.zoomLevel > 0.5) {
-            ctx.shadowColor = `rgba(${baseColor[0]}, ${baseColor[1]}, ${baseColor[2]}, 0.4)`;
-            ctx.shadowBlur = 8 / this.zoomLevel;
+        // Outer glow for collision visualization
+        if (nearbyOrganisms.length > 0) {
+            ctx.shadowColor = `rgba(${baseColor[0]}, ${baseColor[1]}, ${baseColor[2]}, 0.6)`;
+            ctx.shadowBlur = 10 / this.zoomLevel;
         }
         
         // Draw smooth outline
@@ -486,11 +461,9 @@ export class Renderer {
         ctx.strokeStyle = `rgba(${baseColor[0]}, ${baseColor[1]}, ${baseColor[2]}, ${opacity})`;
         ctx.stroke();
         
-        // Draw collision effects between membranes (only if zoomed in enough)
-        if (this.zoomLevel > 0.6) {
-            for (const other of nearbyOrganisms) {
-                this.renderMembraneCollision(organism, other, membranePoints);
-            }
+        // Draw collision effects between membranes
+        for (const other of nearbyOrganisms) {
+            this.renderMembraneCollision(organism, other, membranePoints);
         }
         
         ctx.restore();
@@ -499,7 +472,7 @@ export class Renderer {
     // NEW: Calculate smooth outline around organism's cells using metaball-inspired approach
     calculateMembraneOutline(organism) {
         const points = [];
-        const sampleCount = Math.min(24, 12 + organism.cells.length * 3); // Reduced sample count
+        const sampleCount = Math.min(32, 12 + organism.cells.length * 4); // More points for larger organisms
         const membraneDistance = 1.4; // Distance multiplier from cell centers
         
         // For single cell, just create circle
@@ -550,8 +523,8 @@ export class Renderer {
             points.push(furthestPoint);
         }
         
-        // Smooth the points (reduced iterations)
-        return this.smoothMembranePoints(points, 1);
+        // Smooth the points
+        return this.smoothMembranePoints(points, 2);
     }
     
     // NEW: Smooth membrane points for organic appearance
@@ -691,70 +664,6 @@ export class Renderer {
     
     renderOrganism(organism) {
         const ctx = this.ctx;
-        
-        // NEW: Calculate LOD based on distance and zoom
-        const distance = this.getOrganismDistance(organism);
-        const lod = this.getLOD(organism, distance);
-        
-        // LOD 0: Just a dot (distant/zoomed out)
-        if (lod === 0) {
-            ctx.beginPath();
-            ctx.arc(organism.x, organism.y, Math.max(2, organism.radius * 0.5), 0, Math.PI * 2);
-            if (organism.type === 'photosynthetic') {
-                ctx.fillStyle = 'rgba(0, 200, 100, 0.8)';
-            } else if (organism.type === 'decomposer') {
-                ctx.fillStyle = 'rgba(150, 120, 60, 0.8)';
-            } else {
-                ctx.fillStyle = 'rgba(200, 80, 80, 0.8)';
-            }
-            ctx.fill();
-            return;
-        }
-        
-        // LOD 1: Simplified rendering (medium distance)
-        if (lod === 1) {
-            // Draw simplified membrane
-            if (organism.cells.length > 1) {
-                this.renderSimplifiedMembrane(organism);
-            }
-            
-            // Draw simple cells
-            for (const cell of organism.cells) {
-                const x = organism.x + cell.relX;
-                const y = organism.y + cell.relY;
-                
-                ctx.beginPath();
-                ctx.arc(x, y, cell.radius, 0, Math.PI * 2);
-                
-                const healthFactor = Math.min(1, cell.atp / 100);
-                if (organism.type === 'photosynthetic') {
-                    const greenness = Math.min(255, 100 + healthFactor * 155);
-                    ctx.fillStyle = `rgba(0, ${greenness}, 50, 0.8)`;
-                } else if (organism.type === 'decomposer') {
-                    const brownness = Math.min(180, 80 + healthFactor * 100);
-                    ctx.fillStyle = `rgba(${brownness}, ${brownness * 0.7}, 50, 0.8)`;
-                } else {
-                    const redness = Math.min(255, 100 + healthFactor * 155);
-                    ctx.fillStyle = `rgba(${redness}, 100, 100, 0.8)`;
-                }
-                ctx.fill();
-                
-                // Simple membrane outline
-                ctx.strokeStyle = `rgba(255, 255, 255, 0.4)`;
-                ctx.lineWidth = 1 / this.zoomLevel;
-                ctx.stroke();
-            }
-            
-            // Simple energy indicator
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
-            ctx.font = `${12 / this.zoomLevel}px monospace`;
-            ctx.textAlign = 'center';
-            ctx.fillText(Math.floor(organism.energy), organism.x, organism.y - organism.radius - 5);
-            return;
-        }
-        
-        // LOD 2: Full detail rendering (close up)
-        // ... existing full detail code from here ...
         
         // NEW: Check if organism recently divided (visual feedback)
         if (organism.timeSinceLastDivision < 2 && organism.cells.length > 1) {
@@ -1138,39 +1047,6 @@ export class Renderer {
                 ctx.fillRect(organism.x - barWidth / 2, organism.y - organism.radius - 12, barWidth * reserveRatio, barHeight);
             }
         }
-    }
-    
-    // NEW: Simplified membrane rendering for LOD 1
-    renderSimplifiedMembrane(organism) {
-        const ctx = this.ctx;
-        
-        // Just draw a simple circle around the organism
-        let maxDist = 0;
-        for (const cell of organism.cells) {
-            const dist = Math.sqrt(cell.relX * cell.relX + cell.relY * cell.relY) + cell.radius;
-            maxDist = Math.max(maxDist, dist);
-        }
-        
-        const healthRatio = Math.min(1, organism.energy / organism.reproductionThreshold);
-        
-        let baseColor;
-        if (organism.type === 'photosynthetic') {
-            baseColor = [0, 200, 100];
-        } else if (organism.type === 'decomposer') {
-            baseColor = [150, 120, 60];
-        } else {
-            baseColor = [200, 80, 80];
-        }
-        
-        const opacity = 0.3 + healthRatio * 0.3;
-        
-        ctx.beginPath();
-        ctx.arc(organism.x, organism.y, maxDist * 1.2, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${baseColor[0]}, ${baseColor[1]}, ${baseColor[2]}, ${opacity * 0.15})`;
-        ctx.fill();
-        ctx.strokeStyle = `rgba(${baseColor[0]}, ${baseColor[1]}, ${baseColor[2]}, ${opacity})`;
-        ctx.lineWidth = 2 / this.zoomLevel;
-        ctx.stroke();
     }
     
     renderSelection(organism) {

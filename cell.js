@@ -122,10 +122,6 @@ export class Cell {
         // FUTURE IMPROVEMENT: Stem cell markers and pluripotency factors
         // FUTURE IMPROVEMENT: Transcription factor networks
         // FUTURE IMPROVEMENT: Epigenetic modifications
-        
-        // NEW: Update throttling for performance
-        this.updateCounter = Math.random() * 10; // Stagger updates
-        this.updateInterval = 3; // Update complex systems every N frames
     }
     
     createOrganelles(type) {
@@ -151,18 +147,12 @@ export class Cell {
             return;
         }
         
-        // NEW: Throttle expensive updates
-        this.updateCounter += 1;
-        const doFullUpdate = this.updateCounter % this.updateInterval === 0;
-        
         // Absolute position in world
         const worldX = orgX + this.relX;
         const worldY = orgY + this.relY;
         
-        // NEW: Cell-cell interactions (throttled)
-        if (doFullUpdate) {
-            this.cellCellInteractions(dt * this.updateInterval, organism);
-        }
+        // NEW: Cell-cell interactions
+        this.cellCellInteractions(dt, organism);
         
         // NEW: Ion pump activity (Na+/K+ ATPase)
         this.maintainIonGradients(dt);
@@ -178,29 +168,29 @@ export class Cell {
         // NEW: ROS production and damage
         this.handleOxidativeStress(dt);
         
-        // NEW: Stress response and cellular adaptation (throttled)
-        if (doFullUpdate) {
-            this.handleStressResponse(dt * this.updateInterval, environment, orgX, orgY);
-        }
+        // NEW: Stress response and cellular adaptation
+        this.handleStressResponse(dt, environment, orgX, orgY);
         
-        // NEW: ECM production and maintenance (throttled)
-        if (doFullUpdate) {
-            this.produceECM(dt * this.updateInterval, organism);
-        }
+        // NEW: ECM production and maintenance
+        this.produceECM(dt, organism);
         
-        // NEW: Cell differentiation in multicellular organisms (throttled)
-        if (doFullUpdate) {
-            this.updateDifferentiation(dt * this.updateInterval, organism);
-        }
+        // NEW: Cell differentiation in multicellular organisms
+        this.updateDifferentiation(dt, organism);
         
-        // NEW: Cellular aging processes (throttled)
-        if (doFullUpdate) {
-            this.updateCellularAging(dt * this.updateInterval);
-            this.updateDNAIntegrity(dt * this.updateInterval);
-            this.updateProteinQuality(dt * this.updateInterval);
-            this.performAutophagy(dt * this.updateInterval);
-            this.checkSenescence();
-        }
+        // NEW: Cellular aging processes
+        this.updateCellularAging(dt);
+        
+        // NEW: DNA damage and repair
+        this.updateDNAIntegrity(dt);
+        
+        // NEW: Protein quality control
+        this.updateProteinQuality(dt);
+        
+        // NEW: Autophagy
+        this.performAutophagy(dt);
+        
+        // NEW: Check for senescence
+        this.checkSenescence();
         
         // Membrane maintenance and damage
         // IMPROVEMENT: Membrane repair mechanisms
@@ -209,10 +199,8 @@ export class Cell {
         // Cell cycle progression - IMPROVED
         this.updateCellCycle(dt);
         
-        // NEW: Check for apoptosis triggers (throttled)
-        if (doFullUpdate) {
-            this.checkApoptosis();
-        }
+        // NEW: Check for apoptosis triggers
+        this.checkApoptosis();
     }
     
     // NEW: Handle cell-to-cell interactions
@@ -281,9 +269,9 @@ export class Cell {
         const previousStress = this.stressLevel;
         this.stressLevel += environmentalStress * dt;
         
-        // NEW: Create stress particles (reduced frequency)
+        // NEW: Create stress particles when stress increases significantly
         if (this.organism && this.organism.environment && this.organism.environment.renderer) {
-            if (this.stressLevel > previousStress + 10 && Math.random() < 0.05) { // Reduced from 0.15
+            if (this.stressLevel > previousStress + 5 && Math.random() < 0.15) {
                 const worldX = this.organism.x + this.relX;
                 const worldY = this.organism.y + this.relY;
                 const angle = Math.random() * Math.PI * 2;
@@ -1223,9 +1211,9 @@ export class Cell {
         this.atp -= 10 * dt;
         this.membraneIntegrity -= 0.1 * dt;
         
-        // NEW: Create apoptosis particle effects (reduced frequency)
+        // NEW: Create apoptosis particle effects
         if (this.organism && this.organism.environment && this.organism.environment.renderer) {
-            if (Math.random() < 0.05 && this.membraneIntegrity > 0.1) { // Reduced from 0.1
+            if (Math.random() < 0.1 && this.membraneIntegrity > 0.1) {
                 const worldX = this.organism.x + this.relX;
                 const worldY = this.organism.y + this.relY;
                 const angle = Math.random() * Math.PI * 2;

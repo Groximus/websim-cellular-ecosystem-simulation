@@ -478,8 +478,8 @@ export class Organism {
                 maxPhotosynthesis * 0.5 * dt
             );
             
-            // NEW: Create photosynthesis particle effects (greatly reduced)
-            if (this.environment.renderer && Math.random() < 0.1 * maxPhotosynthesis && this.environment.lightIntensity > 0.5) {
+            // NEW: Create photosynthesis particle effects
+            if (this.environment.renderer && Math.random() < 0.3 * maxPhotosynthesis && this.environment.lightIntensity > 0.5) {
                 const angle = Math.random() * Math.PI * 2;
                 const radius = this.radius * (0.5 + Math.random() * 0.5);
                 this.environment.renderer.addParticle(
@@ -574,23 +574,25 @@ export class Organism {
             
             this.energy += consumed * 5 * this.genome.nutrientEfficiency;
             
-            // NEW: Create consumption particle effects (greatly reduced)
-            if (this.environment.renderer && consumed > 1.0 && Math.random() < 0.05) { // Reduced frequency
-                const angle = Math.random() * Math.PI * 2;
-                const distance = this.radius * 1.2;
-                this.environment.renderer.addParticle(
-                    this.x + Math.cos(angle) * distance,
-                    this.y + Math.sin(angle) * distance,
-                    'consumption',
-                    {
-                        velocity: {
-                            x: -Math.cos(angle) * 30,
-                            y: -Math.sin(angle) * 30
-                        },
-                        size: 4,
-                        maxLife: 0.4
-                    }
-                );
+            // NEW: Create consumption particle effects
+            if (this.environment.renderer && consumed > 0.5 && Math.random() < 0.2) {
+                for (let i = 0; i < 2; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const distance = this.radius * 1.2;
+                    this.environment.renderer.addParticle(
+                        this.x + Math.cos(angle) * distance,
+                        this.y + Math.sin(angle) * distance,
+                        'consumption',
+                        {
+                            velocity: {
+                                x: -Math.cos(angle) * 30,
+                                y: -Math.sin(angle) * 30
+                            },
+                            size: 4,
+                            maxLife: 0.4
+                        }
+                    );
+                }
             }
         }
         
@@ -603,10 +605,10 @@ export class Organism {
                 this.energy += energyGained;
                 this.energyReserves += this.huntingTarget.energyReserves * 0.6;
                 
-                // NEW: Create dramatic consumption effect (reduced particles)
-                if (this.environment.renderer && Math.random() < 0.5) { // Only 50% of hunts create particles
-                    for (let i = 0; i < 8; i++) { // Reduced from 15
-                        const angle = (i / 8) * Math.PI * 2;
+                // NEW: Create dramatic consumption effect
+                if (this.environment.renderer) {
+                    for (let i = 0; i < 15; i++) {
+                        const angle = (i / 15) * Math.PI * 2;
                         const speed = 40 + Math.random() * 30;
                         this.environment.renderer.addParticle(
                             this.huntingTarget.x,
@@ -830,14 +832,14 @@ export class Organism {
         this.updatePhysicalProperties();
         this.timeSinceLastDivision = 0;
         
-        // NEW: Create particle effects for cell division (reduced)
-        if (this.environment && this.environment.renderer && Math.random() < 0.4) { // Only 40% of divisions create particles
+        // NEW: Create particle effects for cell division
+        if (this.environment && this.environment.renderer) {
             const worldX = this.x + dividingCell.relX;
             const worldY = this.y + dividingCell.relY;
             
-            // Reduced sparkle particles
-            for (let i = 0; i < 4; i++) { // Reduced from 8
-                const angle = (i / 4) * Math.PI * 2;
+            // Sparkle particles
+            for (let i = 0; i < 8; i++) {
+                const angle = (i / 8) * Math.PI * 2;
                 const speed = 20 + Math.random() * 30;
                 this.environment.renderer.addParticle(
                     worldX, worldY,
@@ -932,10 +934,10 @@ export class Organism {
             this.isDead = true;
         }
         
-        // NEW: Create death particles when organism dies (reduced)
-        if (!wasDead && this.isDead && this.environment && this.environment.renderer && Math.random() < 0.6) { // Only 60% create particles
-            // Reduced particle count
-            const particleCount = Math.min(15, 5 + this.cells.length * 2);
+        // NEW: Create death particles when organism dies
+        if (!wasDead && this.isDead && this.environment && this.environment.renderer) {
+            // Dramatic death effect
+            const particleCount = Math.min(30, 10 + this.cells.length * 3);
             for (let i = 0; i < particleCount; i++) {
                 const angle = (i / particleCount) * Math.PI * 2 + Math.random() * 0.5;
                 const speed = 30 + Math.random() * 50;
