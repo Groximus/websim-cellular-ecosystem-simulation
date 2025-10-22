@@ -41,6 +41,32 @@ export class Cell {
         // NEW: DNA content (in chromosome copies)
         this.dnaContent = 1; // Will be 2 after S phase
         
+        // NEW: Cellular aging mechanisms
+        this.telomereLength = 100; // Replicative potential
+        this.hayflickLimit = 50 + Math.floor(Math.random() * 20); // Max divisions before senescence
+        this.divisionCount = 0;
+        this.isSenescent = false; // Senescent cells stop dividing
+        
+        // NEW: DNA damage and repair
+        this.dnaDamage = 0; // Accumulates from ROS and other stressors
+        this.dnaRepairCapacity = 1.0; // Declines with age
+        this.mutationAccumulation = 0; // Permanent genetic damage
+        
+        // NEW: Protein quality control
+        this.misfoldedProteins = 0; // Accumulates with stress and age
+        this.proteasomeActivity = 1.0; // Protein degradation system efficiency
+        this.chaperoneProteins = 50; // Help proteins fold correctly
+        
+        // NEW: Autophagy system
+        this.autophagyLevel = 0; // Self-eating of damaged organelles
+        this.damagedOrganelles = 0; // Dysfunctional mitochondria, etc.
+        this.autophagosomes = 0; // Vesicles for degradation
+        
+        // NEW: Metabolic flexibility
+        this.metabolicMode = 'oxidative'; // 'oxidative' or 'glycolytic'
+        this.warburgEffect = false; // Switch to glycolysis even with O2 (cancer-like)
+        this.metabolicEfficiency = 1.0;
+        
         // Internal chemistry (simplified)
         // IMPROVEMENT: Track actual molecule counts
         // IMPROVEMENT: Metabolic pathway networks
@@ -150,6 +176,21 @@ export class Cell {
         
         // NEW: Cell differentiation in multicellular organisms
         this.updateDifferentiation(dt, organism);
+        
+        // NEW: Cellular aging processes
+        this.updateCellularAging(dt);
+        
+        // NEW: DNA damage and repair
+        this.updateDNAIntegrity(dt);
+        
+        // NEW: Protein quality control
+        this.updateProteinQuality(dt);
+        
+        // NEW: Autophagy
+        this.performAutophagy(dt);
+        
+        // NEW: Check for senescence
+        this.checkSenescence();
         
         // Membrane maintenance and damage
         // IMPROVEMENT: Membrane repair mechanisms
@@ -662,17 +703,37 @@ export class Cell {
         // FUTURE IMPROVEMENT: Enzyme kinetics
         // FUTURE IMPROVEMENT: Allosteric regulation
         
+        // NEW: Metabolic pathway selection
+        this.selectMetabolicPathway(dt);
+        
         if (this.glucose > 0.1 && this.oxygen > 0.01) {
-            const rate = Math.min(this.glucose, this.oxygen * 0.5) * 0.1 * dt;
-            this.glucose -= rate;
-            this.oxygen -= rate * 0.5;
-            this.atp += rate * 32; // Full aerobic respiration yield
+            // Apply metabolic efficiency from aging and damage
+            const efficiencyFactor = this.metabolicEfficiency;
             
-            // NEW: ROS generation from mitochondrial respiration
-            this.rosLevel += rate * 0.05; // ~2% of oxygen becomes ROS
+            // Damaged organelles reduce mitochondrial function
+            const mitochondrialEfficiency = Math.max(0.3, 1.0 - this.damagedOrganelles * 0.02);
+            
+            let rate = Math.min(this.glucose, this.oxygen * 0.5) * 0.1 * dt * efficiencyFactor * mitochondrialEfficiency;
+            
+            // Warburg effect or forced glycolysis
+            if (this.metabolicMode === 'glycolytic' || this.warburgEffect) {
+                // Use glycolysis even with oxygen (less efficient)
+                rate = this.glucose * 0.08 * dt * efficiencyFactor;
+                this.glucose -= rate;
+                this.atp += rate * 4; // Less ATP than full oxidation
+                this.rosLevel += rate * 0.02; // Less ROS than mitochondrial
+            } else {
+                // Normal oxidative phosphorylation
+                this.glucose -= rate;
+                this.oxygen -= rate * 0.5;
+                this.atp += rate * 32 * mitochondrialEfficiency;
+                
+                // NEW: ROS generation affected by mitochondrial health
+                this.rosLevel += rate * 0.05 * (1.2 - mitochondrialEfficiency);
+            }
         } else if (this.glucose > 0.1) {
             // Anaerobic glycolysis (fermentation)
-            const rate = this.glucose * 0.05 * dt;
+            const rate = this.glucose * 0.05 * dt * this.metabolicEfficiency;
             this.glucose -= rate;
             this.atp += rate * 2; // Much less efficient
             // FUTURE IMPROVEMENT: Produce lactate/ethanol as waste
@@ -689,6 +750,40 @@ export class Cell {
         this.glucose = Math.max(0, Math.min(10, this.glucose));
         this.oxygen = Math.max(0, Math.min(1, this.oxygen));
         this.atp = Math.max(0, Math.min(200, this.atp));
+    }
+    
+    // NEW: Dynamic metabolic pathway switching
+    selectMetabolicPathway(dt) {
+        // Switch based on oxygen availability and cellular state
+        const oxygenLevel = this.oxygen;
+        
+        if (oxygenLevel < 0.05) {
+            // Hypoxic - forced glycolysis
+            this.metabolicMode = 'glycolytic';
+        } else if (oxygenLevel > 0.2) {
+            // Normal oxygen - oxidative phosphorylation
+            if (this.metabolicMode === 'glycolytic' && !this.warburgEffect) {
+                this.metabolicMode = 'oxidative';
+            }
+        }
+        
+        // Warburg effect can occur in rapidly dividing cells
+        if (this.cyclePhase === 'S' || this.cyclePhase === 'M') {
+            // Rapidly dividing cells may prefer glycolysis for biosynthesis
+            if (Math.random() < 0.001 * dt && this.cyclinsLevel > 0.8) {
+                this.warburgEffect = true;
+            }
+        } else {
+            // Revert to normal metabolism in G1
+            if (this.warburgEffect && this.cyclinsLevel < 0.3) {
+                this.warburgEffect = false;
+            }
+        }
+        
+        // Damaged mitochondria force glycolytic mode
+        if (this.damagedOrganelles > 15) {
+            this.metabolicMode = 'glycolytic';
+        }
     }
     
     // NEW: Handle reactive oxygen species and oxidative stress
@@ -767,6 +862,21 @@ export class Cell {
             return;
         }
         
+        // NEW: Senescent cells cannot divide
+        if (this.isSenescent) {
+            this.cycleProgress = 0;
+            this.cyclinsLevel = 0;
+            return;
+        }
+        
+        // NEW: DNA damage checkpoint is more strict
+        if (this.dnaDamage > 20 && (this.cyclePhase === 'S' || this.cyclePhase === 'G2')) {
+            // Arrest cycle for repair
+            this.cycleProgress *= 0.95;
+            this.cyclinsLevel *= 0.9;
+            return;
+        }
+        
         // Cyclin accumulation drives cell cycle (faster rate)
         if (this.cyclePhase !== 'M') {
             this.cyclinsLevel += dt * 0.05; // Increased from 0.04
@@ -826,9 +936,243 @@ export class Cell {
                     this.cyclePhase = 'G1';
                     this.cycleProgress = 0;
                     this.cyclinsLevel = 0; // Cyclins degraded after division
-                    this.dnaContent = 1; // Split into two cells
+                    this.dnaContent = 1;
+                    
+                    // NEW: Track division count and shorten telomeres
+                    this.divisionCount++;
+                    this.telomereLength -= 1; // Telomere attrition per division
+                    
+                    // NEW: Replication errors
+                    if (Math.random() < 0.1) {
+                        this.dnaDamage += 5;
+                    }
                 }
                 break;
+        }
+    }
+    
+    // NEW: Cellular aging through telomere shortening
+    updateCellularAging(dt) {
+        // Telomeres naturally shorten over time
+        this.telomereLength -= 0.01 * dt;
+        
+        // Oxidative stress accelerates telomere shortening
+        if (this.rosLevel > 10) {
+            this.telomereLength -= this.rosLevel * 0.002 * dt;
+        }
+        
+        // Short telomeres reduce DNA repair capacity
+        if (this.telomereLength < 50) {
+            this.dnaRepairCapacity = this.telomereLength / 50;
+        }
+        
+        // Mitochondrial dysfunction increases with age
+        const ageingRate = (100 - this.telomereLength) * 0.0005 * dt;
+        this.damagedOrganelles += ageingRate;
+        
+        // Protein homeostasis declines with age
+        this.proteasomeActivity = Math.max(0.3, 1.0 - (100 - this.telomereLength) * 0.005);
+        
+        this.telomereLength = Math.max(0, this.telomereLength);
+    }
+    
+    // NEW: DNA damage accumulation and repair
+    updateDNAIntegrity(dt) {
+        // Sources of DNA damage
+        // 1. ROS (reactive oxygen species)
+        this.dnaDamage += this.rosLevel * 0.01 * dt;
+        
+        // 2. Background radiation and spontaneous mutations
+        this.dnaDamage += 0.05 * dt;
+        
+        // 3. Replication errors during S phase
+        if (this.cyclePhase === 'S') {
+            this.dnaDamage += 0.5 * dt;
+        }
+        
+        // DNA repair (costs ATP)
+        if (this.atp > 20 && this.dnaDamage > 1) {
+            const repairRate = 2.0 * this.dnaRepairCapacity * dt;
+            const repairAmount = Math.min(this.dnaDamage, repairRate);
+            
+            this.dnaDamage -= repairAmount;
+            this.atp -= repairAmount * 0.5; // ATP cost
+            
+            // Imperfect repair - some damage becomes permanent
+            if (Math.random() < 0.05) {
+                this.mutationAccumulation += repairAmount * 0.1;
+            }
+        }
+        
+        // Accumulated mutations reduce cellular function
+        if (this.mutationAccumulation > 10) {
+            this.metabolicEfficiency = Math.max(0.5, 1.0 - this.mutationAccumulation * 0.01);
+            this.membraneIntegrity -= this.mutationAccumulation * 0.0001 * dt;
+        }
+        
+        // High DNA damage triggers cell cycle arrest or apoptosis
+        if (this.dnaDamage > 30) {
+            this.cyclinsLevel *= 0.9; // Slow cell cycle
+            this.apoptoticSignals += this.dnaDamage * 0.1 * dt;
+        }
+        
+        // Catastrophic DNA damage
+        if (this.dnaDamage > 100 || this.mutationAccumulation > 50) {
+            this.apoptoticSignals += 20;
+        }
+        
+        // Clamp values
+        this.dnaDamage = Math.max(0, this.dnaDamage);
+        this.mutationAccumulation = Math.max(0, this.mutationAccumulation);
+    }
+    
+    // NEW: Protein misfolding and quality control
+    updateProteinQuality(dt) {
+        // Protein misfolding increases with:
+        // 1. Oxidative stress
+        this.misfoldedProteins += this.rosLevel * 0.02 * dt;
+        
+        // 2. Heat stress
+        if (this.stressLevel > 30) {
+            this.misfoldedProteins += this.stressLevel * 0.01 * dt;
+        }
+        
+        // 3. Age-related decline
+        this.misfoldedProteins += (100 - this.telomereLength) * 0.01 * dt;
+        
+        // Chaperone proteins help refold proteins (costs ATP)
+        if (this.atp > 15 && this.chaperoneProteins > 10 && this.misfoldedProteins > 5) {
+            const refoldRate = this.chaperoneProteins * 0.05 * dt;
+            const refolded = Math.min(this.misfoldedProteins * 0.5, refoldRate);
+            
+            this.misfoldedProteins -= refolded;
+            this.atp -= refolded * 0.2;
+            this.chaperoneProteins -= refolded * 0.1; // Chaperones consumed
+        }
+        
+        // Proteasome degrades misfolded proteins (costs ATP)
+        if (this.atp > 10 && this.misfoldedProteins > 2) {
+            const degradationRate = this.proteasomeActivity * 1.0 * dt;
+            const degraded = Math.min(this.misfoldedProteins, degradationRate);
+            
+            this.misfoldedProteins -= degraded;
+            this.atp -= degraded * 0.3;
+        }
+        
+        // HSPs are induced by stress (become chaperones)
+        if (this.heatShockProteins > 30) {
+            this.chaperoneProteins += (this.heatShockProteins - 30) * 0.02 * dt;
+        }
+        
+        // Chaperones naturally degrade
+        this.chaperoneProteins *= Math.pow(0.98, dt);
+        
+        // Protein aggregates reduce cellular function
+        if (this.misfoldedProteins > 20) {
+            this.metabolicEfficiency *= 0.99;
+            this.membraneIntegrity -= this.misfoldedProteins * 0.0002 * dt;
+            
+            // Aggregates trigger autophagy
+            this.autophagyLevel += this.misfoldedProteins * 0.01 * dt;
+        }
+        
+        // Severe aggregation is toxic
+        if (this.misfoldedProteins > 100) {
+            this.apoptoticSignals += (this.misfoldedProteins - 100) * 0.1 * dt;
+        }
+        
+        // Clamp values
+        this.misfoldedProteins = Math.max(0, this.misfoldedProteins);
+        this.chaperoneProteins = Math.max(0, Math.min(100, this.chaperoneProteins));
+    }
+    
+    // NEW: Autophagy - cellular self-eating for recycling
+    performAutophagy(dt) {
+        // Autophagy is triggered by:
+        // 1. Low energy
+        if (this.atp < 40) {
+            this.autophagyLevel += (40 - this.atp) * 0.02 * dt;
+        }
+        
+        // 2. Damaged organelles
+        if (this.damagedOrganelles > 5) {
+            this.autophagyLevel += this.damagedOrganelles * 0.05 * dt;
+        }
+        
+        // 3. Protein aggregates
+        if (this.misfoldedProteins > 30) {
+            this.autophagyLevel += (this.misfoldedProteins - 30) * 0.03 * dt;
+        }
+        
+        // Perform autophagy (costs ATP initially but recycles materials)
+        if (this.autophagyLevel > 10 && this.atp > 5) {
+            const autophagyRate = 1.5 * dt;
+            
+            // Create autophagosomes
+            this.autophagosomes += autophagyRate;
+            this.atp -= autophagyRate * 0.3;
+            
+            // Degrade damaged components
+            if (this.autophagosomes > 5) {
+                const recycleRate = this.autophagosomes * 0.2 * dt;
+                
+                // Recycle damaged organelles
+                const organellesRecycled = Math.min(this.damagedOrganelles, recycleRate);
+                this.damagedOrganelles -= organellesRecycled;
+                
+                // Recycle misfolded proteins
+                const proteinsRecycled = Math.min(this.misfoldedProteins, recycleRate * 2);
+                this.misfoldedProteins -= proteinsRecycled;
+                
+                // Get energy back (60% efficiency)
+                this.atp += (organellesRecycled + proteinsRecycled * 0.5) * 0.6;
+                this.glucose += (organellesRecycled + proteinsRecycled * 0.5) * 0.1;
+                
+                // Consume autophagosomes
+                this.autophagosomes -= recycleRate;
+            }
+        }
+        
+        // Autophagy level decays when conditions improve
+        if (this.atp > 60 && this.damagedOrganelles < 5) {
+            this.autophagyLevel *= Math.pow(0.95, dt);
+        }
+        
+        // Damaged organelles accumulate without autophagy
+        if (this.autophagyLevel < 5 && this.damagedOrganelles > 10) {
+            // Accumulating damage reduces ATP production
+            this.metabolicEfficiency = Math.max(0.4, 1.0 - this.damagedOrganelles * 0.02);
+        }
+        
+        // Clamp values
+        this.autophagyLevel = Math.max(0, this.autophagyLevel);
+        this.autophagosomes = Math.max(0, this.autophagosomes);
+        this.damagedOrganelles = Math.max(0, this.damagedOrganelles);
+    }
+    
+    // NEW: Check for cellular senescence
+    checkSenescence() {
+        // Replicative senescence (Hayflick limit)
+        if (this.divisionCount >= this.hayflickLimit || this.telomereLength < 10) {
+            this.isSenescent = true;
+        }
+        
+        // Stress-induced premature senescence
+        if (this.dnaDamage > 50 || this.oxidativeDamage > 60) {
+            this.isSenescent = true;
+        }
+        
+        // Senescent cells stop dividing but remain metabolically active
+        if (this.isSenescent) {
+            this.readyForDivision = false;
+            this.cyclinsLevel = 0;
+            this.cyclePhase = 'G1';
+            
+            // Senescent cells secrete inflammatory signals (SASP)
+            this.signalingMolecules += 0.5; // Senescence-Associated Secretory Phenotype
+            
+            // Eventually trigger apoptosis
+            this.apoptoticSignals += 0.1;
         }
     }
     

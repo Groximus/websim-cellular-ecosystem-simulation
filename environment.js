@@ -31,9 +31,8 @@ export class Environment {
         
         this.initializeChemicals();
         
-        // NEW: Periodically add toxin zones and nutrient hotspots
+        // NEW: Periodically add toxin zones
         this.toxinSpawnTimer = 0;
-        this.nutrientHotspotTimer = 0;
         
         // Event logging system
         this.events = [];
@@ -41,17 +40,6 @@ export class Environment {
         
         // NEW: Reference to renderer for particle effects
         this.renderer = null;
-        
-        // NEW: Population history tracking
-        this.populationHistory = {
-            time: [],
-            photosynthetic: [],
-            heterotrophic: [],
-            decomposer: [],
-            multicellular: [],
-            maxDataPoints: 200
-        };
-        this.historyUpdateInterval = 0;
     }
     
     initializeGrid() {
@@ -240,8 +228,6 @@ export class Environment {
     update(dt) {
         this.simulationTime += dt;
         this.toxinSpawnTimer += dt;
-        this.nutrientHotspotTimer += dt;
-        this.historyUpdateInterval += dt;
         
         // Update all organisms
         for (let i = this.organisms.length - 1; i >= 0; i--) {
@@ -263,25 +249,13 @@ export class Environment {
         this.regulatepH(dt);
         
         // NEW: Spawn toxin zones occasionally
-        if (this.toxinSpawnTimer > 40) {
+        if (this.toxinSpawnTimer > 30) {
             this.spawnToxinZone();
             this.toxinSpawnTimer = 0;
         }
         
-        // NEW: Spawn nutrient hotspots to create dynamic environments
-        if (this.nutrientHotspotTimer > 25) {
-            this.spawnNutrientHotspot();
-            this.nutrientHotspotTimer = 0;
-        }
-        
         // NEW: Toxins degrade over time
         this.degradeToxins(dt);
-        
-        // NEW: Update population history
-        if (this.historyUpdateInterval > 0.5) {
-            this.updatePopulationHistory();
-            this.historyUpdateInterval = 0;
-        }
     }
     
     // NEW: Apply damage from environmental toxins
@@ -316,33 +290,6 @@ export class Environment {
         }
         
         this.logEvent('stress', 'Toxin zone appeared in environment');
-    }
-    
-    // NEW: Spawn nutrient hotspots as food sources
-    spawnNutrientHotspot() {
-        const x = Math.random() * this.width;
-        const y = Math.random() * this.height;
-        const radius = 80 + Math.random() * 80;
-        const intensity = 15 + Math.random() * 10;
-        
-        // Create nutrient-rich zone
-        for (let angle = 0; angle < Math.PI * 2; angle += 0.3) {
-            for (let r = 0; r < radius; r += 15) {
-                const nx = x + Math.cos(angle) * r;
-                const ny = y + Math.sin(angle) * r;
-                const concentration = intensity * (1 - r / radius);
-                this.modifyFieldValue(this.nutrients, nx, ny, concentration);
-            }
-        }
-        
-        // Add some oxygen too (from decomposition)
-        for (let angle = 0; angle < Math.PI * 2; angle += 0.5) {
-            for (let r = 0; r < radius * 0.6; r += 20) {
-                const ox = x + Math.cos(angle) * r;
-                const oy = y + Math.sin(angle) * r;
-                this.modifyFieldValue(this.oxygen, ox, oy, 0.3);
-            }
-        }
     }
     
     // NEW: Toxins naturally degrade
@@ -527,8 +474,7 @@ export class Environment {
             avgNutrients: this.getAverageFieldValue(this.nutrients),
             avgOxygen: this.getAverageFieldValue(this.oxygen),
             avgWaste: this.getAverageFieldValue(this.waste),
-            avgpH: this.getAverageFieldValue(this.pH), // NEW
-            populationHistory: this.populationHistory
+            avgpH: this.getAverageFieldValue(this.pH) // NEW
         };
     }
     
@@ -545,15 +491,6 @@ export class Environment {
         this.selectedOrganism = null;
         this.initializeGrid();
         this.initializeChemicals();
-        this.populationHistory = {
-            time: [],
-            photosynthetic: [],
-            heterotrophic: [],
-            decomposer: [],
-            multicellular: [],
-            maxDataPoints: 200
-        };
-        this.historyUpdateInterval = 0;
     }
     
     setTemperature(temp) {
@@ -588,25 +525,5 @@ export class Environment {
     
     getRecentEvents(count = 20) {
         return this.events.slice(-count).reverse();
-    }
-    
-    // NEW: Update population history for charting
-    updatePopulationHistory() {
-        const stats = this.getStats();
-        
-        this.populationHistory.time.push(this.simulationTime);
-        this.populationHistory.photosynthetic.push(stats.photosynthetic);
-        this.populationHistory.heterotrophic.push(stats.heterotrophic);
-        this.populationHistory.decomposer.push(stats.decomposer);
-        this.populationHistory.multicellular.push(stats.multicellular);
-        
-        // Keep only recent history
-        if (this.populationHistory.time.length > this.populationHistory.maxDataPoints) {
-            this.populationHistory.time.shift();
-            this.populationHistory.photosynthetic.shift();
-            this.populationHistory.heterotrophic.shift();
-            this.populationHistory.decomposer.shift();
-            this.populationHistory.multicellular.shift();
-        }
     }
 }

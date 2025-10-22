@@ -191,14 +191,6 @@ input[type="range"]::-moz-range-thumb {
     font-weight: bold;
 }
 
-#populationChart {
-    cursor: crosshair;
-}
-
-#populationChart:hover {
-    opacity: 0.95;
-}
-
 /* Modal Styles */
 .modal {
     display: none;
@@ -326,65 +318,28 @@ input[type="range"]::-moz-range-thumb {
     font-size: 0.75rem;
     line-height: 1.5;
     max-height: 200px;
-    transition: max-height 0.3s ease, opacity 0.2s;
+    transition: max-height 0.3s ease;
 }
 
 .event-log-content.collapsed {
     max-height: 0;
     overflow: hidden;
-    opacity: 0;
 }
 
 .event-item {
-    padding: 0.3rem 0;
+    padding: 0.25rem 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
     opacity: 0.85;
-    transition: opacity 0.2s;
-}
-
-.event-item:hover {
-    opacity: 1;
-    background: rgba(255, 255, 255, 0.02);
 }
 
 .event-item .timestamp {
     opacity: 0.5;
     font-size: 0.7rem;
-    margin-right: 0.3rem;
 }
 
-.event-birth { 
-    color: #88ff88;
-    border-left: 2px solid #88ff88;
-    padding-left: 0.3rem;
-}
-
-.event-death { 
-    color: #ff8888;
-    border-left: 2px solid #ff8888;
-    padding-left: 0.3rem;
-}
-
-.event-apoptosis { 
-    color: #ffaa66;
-    border-left: 2px solid #ffaa66;
-    padding-left: 0.3rem;
-}
-
-.event-differentiation { 
-    color: #88ddff;
-    border-left: 2px solid #88ddff;
-    padding-left: 0.3rem;
-}
-
-.event-multicellular { 
-    color: #ff88ff;
-    border-left: 2px solid #ff88ff;
-    padding-left: 0.3rem;
-}
-
-.event-stress { 
-    color: #ffff88;
-    border-left: 2px solid #ffff88;
-    padding-left: 0.3rem;
-}
+.event-birth { color: #88ff88; }
+.event-death { color: #ff8888; }
+.event-apoptosis { color: #ffaa66; }
+.event-differentiation { color: #88ddff; }
+.event-multicellular { color: #ff88ff; }
+.event-stress { color: #ffff88; }

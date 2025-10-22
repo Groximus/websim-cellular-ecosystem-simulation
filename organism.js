@@ -42,6 +42,20 @@ export class Organism {
         this.timeSinceLastDivision = 0;
         this.cellDivisionCooldown = 5;
         
+        // NEW: Horizontal gene transfer tracking
+        this.geneticExchanges = 0;
+        this.acquiredGenes = [];
+        
+        // NEW: Ecological niche adaptation
+        this.nicheAdaptation = {
+            temperature: 37, // Optimal temperature
+            pH: 7.3, // Optimal pH
+            nutrientType: 'generalist' // 'generalist', 'specialist'
+        };
+        
+        // NEW: Population-level genetics
+        this.geneticDiversity = 1.0;
+        
         // Metabolism constants - now derived from genome
         this.baseMetabolicRate = this.genome.metabolicRate;
         this.reproductionThreshold = this.genome.reproductionThreshold;
@@ -159,6 +173,12 @@ export class Organism {
         // NEW: Intelligent movement with hunting
         this.intelligentMovement(dt);
         
+        // NEW: Attempt horizontal gene transfer
+        this.attemptHorizontalGeneTransfer(dt);
+        
+        // NEW: Environmental adaptation
+        this.adaptToEnvironment(dt);
+        
         this.attemptCellDivision();
         this.checkReproduction();
         this.checkSurvival();
@@ -226,6 +246,109 @@ export class Organism {
         // Check if cells have drifted too far (organism fragmentation)
         // FUTURE IMPROVEMENT: Allow controlled fragmentation (asexual reproduction strategy)
         this.checkOrganismIntegrity();
+    }
+    
+    // NEW: Horizontal gene transfer between nearby organisms
+    attemptHorizontalGeneTransfer(dt) {
+        if (!this.environment) return;
+        if (Math.random() > 0.001 * dt) return; // Rare event
+        
+        // Find nearby organisms
+        const nearby = this.environment.getNearbyOrganisms(this.x, this.y, this.radius * 3);
+        
+        for (const other of nearby) {
+            if (other === this || other.isDead) continue;
+            if (other.type === this.type) continue; // Different species more interesting
+            
+            const distance = Math.hypot(other.x - this.x, other.y - this.y);
+            if (distance < this.radius + other.radius + 10) {
+                // Gene transfer can occur
+                if (Math.random() < 0.1) { // 10% chance when in contact
+                    this.performGeneTransfer(other);
+                    break;
+                }
+            }
+        }
+    }
+    
+    // NEW: Transfer genetic material between organisms
+    performGeneTransfer(donor) {
+        // Acquire a trait from the donor
+        const traits = ['metabolicRate', 'nutrientEfficiency', 'maxSpeed', 'lifespan'];
+        const transferredTrait = traits[Math.floor(Math.random() * traits.length)];
+        
+        // Blend the trait (partial acquisition)
+        const currentValue = this.genome[transferredTrait];
+        const donorValue = donor.genome[transferredTrait];
+        const blendFactor = 0.2 + Math.random() * 0.3; // 20-50% incorporation
+        
+        this.genome[transferredTrait] = currentValue * (1 - blendFactor) + donorValue * blendFactor;
+        
+        // Track acquisition
+        this.geneticExchanges++;
+        this.acquiredGenes.push({
+            trait: transferredTrait,
+            from: donor.type,
+            generation: this.generation
+        });
+        
+        // Update physical properties if needed
+        if (transferredTrait === 'metabolicRate') {
+            this.baseMetabolicRate = this.genome.metabolicRate;
+        }
+        
+        // Gene transfer costs energy (integrating new DNA)
+        this.energy -= 15;
+        
+        // Small chance of beneficial or detrimental mutations during transfer
+        if (Math.random() < 0.3) {
+            // Beneficial
+            this.genome.mutationRate *= 0.95;
+        } else if (Math.random() < 0.1) {
+            // Detrimental
+            for (const cell of this.cells) {
+                cell.dnaDamage += 10;
+            }
+        }
+    }
+    
+    // NEW: Adapt to environmental conditions over time
+    adaptToEnvironment(dt) {
+        if (!this.environment) return;
+        
+        // Gradual adaptation to current temperature
+        const currentTemp = this.environment.temperature;
+        const tempDiff = currentTemp - this.nicheAdaptation.temperature;
+        
+        if (Math.abs(tempDiff) > 2) {
+            // Slowly shift optimal temperature
+            this.nicheAdaptation.temperature += tempDiff * 0.001 * dt;
+        }
+        
+        // Adaptation to pH
+        const currentpH = this.environment.getFieldValue(this.environment.pH, this.x, this.y);
+        const pHDiff = currentpH - this.nicheAdaptation.pH;
+        
+        if (Math.abs(pHDiff) > 0.3) {
+            this.nicheAdaptation.pH += pHDiff * 0.002 * dt;
+        }
+        
+        // Metabolic efficiency bonus when in optimal niche
+        const tempStress = Math.abs(currentTemp - this.nicheAdaptation.temperature);
+        const pHStress = Math.abs(currentpH - this.nicheAdaptation.pH);
+        
+        const nicheBonus = Math.max(0, 1.0 - tempStress * 0.02 - pHStress * 0.1);
+        
+        // Apply niche adaptation to cells
+        if (nicheBonus < 0.8) {
+            // Out of niche - stress
+            for (const cell of this.cells) {
+                cell.stressLevel += (0.8 - nicheBonus) * 5 * dt;
+            }
+        } else if (nicheBonus > 0.95) {
+            // In optimal niche - bonus
+            this.energy += nicheBonus * 0.5 * dt;
+        }
     }
     
     // NEW: Check if multicellular organism is falling apart
@@ -685,6 +808,17 @@ export class Organism {
         newCell.antioxidants = dividingCell.antioxidants * 0.5;
         dividingCell.antioxidants *= 0.5;
         
+        // NEW: Inherit aging characteristics
+        newCell.telomereLength = dividingCell.telomereLength;
+        newCell.divisionCount = dividingCell.divisionCount;
+        newCell.mutationAccumulation = dividingCell.mutationAccumulation;
+        newCell.dnaRepairCapacity = dividingCell.dnaRepairCapacity;
+        
+        // NEW: Some damage is not inherited (reset)
+        newCell.dnaDamage = dividingCell.dnaDamage * 0.3; // Partial reset
+        newCell.misfoldedProteins = dividingCell.misfoldedProteins * 0.2;
+        newCell.damagedOrganelles = dividingCell.damagedOrganelles * 0.4;
+        
         // NEW: Inherit some ECM and adhesion properties
         newCell.ecmAround = dividingCell.ecmAround * 0.3;
         newCell.adhesionStrength = dividingCell.adhesionStrength;
@@ -769,49 +903,6 @@ export class Organism {
         
         offspring.updatePhysicalProperties();
         
-        // NEW: Create dramatic reproduction particle effect
-        if (this.environment && this.environment.renderer) {
-            const particleCount = 20 + this.cells.length * 3;
-            for (let i = 0; i < particleCount; i++) {
-                const angle = (i / particleCount) * Math.PI * 2;
-                const speed = 40 + Math.random() * 40;
-                const size = 4 + Math.random() * 4;
-                
-                this.environment.renderer.addParticle(
-                    this.x, this.y,
-                    'division',
-                    {
-                        velocity: {
-                            x: Math.cos(angle) * speed,
-                            y: Math.sin(angle) * speed
-                        },
-                        size: size,
-                        maxLife: 1.2
-                    }
-                );
-            }
-            
-            // Energy burst particles toward offspring
-            for (let i = 0; i < 10; i++) {
-                const angle = Math.atan2(offspring.y - this.y, offspring.x - this.x) + (Math.random() - 0.5) * 0.5;
-                const speed = 60 + Math.random() * 30;
-                
-                this.environment.renderer.addParticle(
-                    this.x, this.y,
-                    'energy',
-                    {
-                        velocity: {
-                            x: Math.cos(angle) * speed,
-                            y: Math.sin(angle) * speed
-                        },
-                        color: 'rgba(255, 255, 150, 0.9)',
-                        size: 5,
-                        maxLife: 0.8
-                    }
-                );
-            }
-        }
-        
         if (this.environment) {
             this.environment.addOrganism(offspring);
         }
@@ -877,29 +968,21 @@ export class Organism {
         let targetY = 0;
         let hasTarget = false;
         
-        // Heterotrophs hunt smaller organisms with improved AI
+        // Heterotrophs hunt smaller organisms
         if (this.type === 'heterotrophic' && this.huntingCooldown === 0) {
             if (!this.huntingTarget || this.huntingTarget.isDead) {
-                // Find prey with improved strategy
-                const nearby = this.environment.getNearbyOrganisms(this.x, this.y, 250);
+                // Find prey
+                const nearby = this.environment.getNearbyOrganisms(this.x, this.y, 200);
                 let bestPrey = null;
                 let bestScore = 0;
                 
                 for (const prey of nearby) {
-                    if (prey !== this && !prey.isDead) {
-                        // Only hunt if prey is significantly smaller
-                        const sizeRatio = prey.radius / this.radius;
-                        if (sizeRatio < 0.7) {
-                            const dist = Math.hypot(prey.x - this.x, prey.y - this.y);
-                            // Score based on: energy value, distance, size ratio, and prey health
-                            const energyValue = prey.energy + prey.energyReserves;
-                            const healthPenalty = prey.cells.reduce((sum, c) => sum + (c.isApoptotic ? 0.5 : 0), 1);
-                            const score = (energyValue * sizeRatio) / (dist + 10) / healthPenalty;
-                            
-                            if (score > bestScore) {
-                                bestScore = score;
-                                bestPrey = prey;
-                            }
+                    if (prey !== this && !prey.isDead && prey.radius < this.radius * 0.8) {
+                        const dist = Math.hypot(prey.x - this.x, prey.y - this.y);
+                        const score = prey.energy / (dist + 1); // Energy vs distance
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestPrey = prey;
                         }
                     }
                 }
@@ -908,56 +991,19 @@ export class Organism {
             }
             
             if (this.huntingTarget && !this.huntingTarget.isDead) {
-                // Predict prey movement for better interception
-                const dx = this.huntingTarget.x - this.x;
-                const dy = this.huntingTarget.y - this.y;
-                const dist = Math.hypot(dx, dy);
-                
-                // Lead the target based on its velocity
-                const predictionTime = dist / this.genome.maxSpeed;
-                const predictedX = this.huntingTarget.x + this.huntingTarget.vx * predictionTime;
-                const predictedY = this.huntingTarget.y + this.huntingTarget.vy * predictionTime;
-                
-                targetX = predictedX - this.x;
-                targetY = predictedY - this.y;
+                targetX = this.huntingTarget.x - this.x;
+                targetY = this.huntingTarget.y - this.y;
                 hasTarget = true;
-                
-                // Give up chase if too far or prey is too strong
-                if (dist > 300 || this.huntingTarget.radius > this.radius * 0.8) {
-                    this.huntingTarget = null;
-                }
             }
         }
         
-        // All organisms avoid toxins more intelligently
+        // All organisms avoid toxins
         const toxinLevel = this.environment.getFieldValue(this.environment.toxins, this.x, this.y);
-        if (toxinLevel > 0.3) {
+        if (toxinLevel > 0.5) {
             const gradient = this.sampleToxinGradient();
-            const avoidanceStrength = Math.min(200, toxinLevel * 100);
-            targetX -= gradient.x * avoidanceStrength;
-            targetY -= gradient.y * avoidanceStrength;
+            targetX -= gradient.x * 100; // Move away from toxins
+            targetY -= gradient.y * 100;
             hasTarget = true;
-        }
-        
-        // NEW: Avoid predators (smaller organisms flee from larger ones)
-        if (this.type !== 'heterotrophic' || this.energy < 100) {
-            const nearby = this.environment.getNearbyOrganisms(this.x, this.y, 150);
-            for (const other of nearby) {
-                if (other !== this && !other.isDead && other.type === 'heterotrophic') {
-                    if (other.radius > this.radius * 1.2) {
-                        // Flee from larger predator
-                        const dx = this.x - other.x;
-                        const dy = this.y - other.y;
-                        const dist = Math.hypot(dx, dy);
-                        if (dist < 120) {
-                            const fleeStrength = (120 - dist) / dist;
-                            targetX += dx * fleeStrength;
-                            targetY += dy * fleeStrength;
-                            hasTarget = true;
-                        }
-                    }
-                }
-            }
         }
         
         // If no specific target, follow nutrient/light gradients
@@ -1118,6 +1164,11 @@ export class Organism {
     }
     
     getInfo() {
+        // Add new info
+        const avgTelomere = this.cells.reduce((sum, c) => sum + c.telomereLength, 0) / this.cells.length;
+        const avgDNADamage = this.cells.reduce((sum, c) => sum + c.dnaDamage, 0) / this.cells.length;
+        const senescentCells = this.cells.filter(c => c.isSenescent).length;
+        
         return {
             type: this.type,
             cells: this.cells.length,
@@ -1129,7 +1180,11 @@ export class Organism {
             mass: this.mass.toFixed(2),
             speed: Math.hypot(this.vx, this.vy).toFixed(1),
             hunting: this.huntingTarget ? 'Yes' : 'No',
-            symbionts: this.symbioticPartners.length
+            symbionts: this.symbioticPartners.length,
+            geneTransfers: this.geneticExchanges,
+            avgTelomere: avgTelomere.toFixed(1),
+            dnaDamage: avgDNADamage.toFixed(1),
+            senescent: senescentCells
         };
     }
 }
