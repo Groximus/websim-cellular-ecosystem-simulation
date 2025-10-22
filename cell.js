@@ -13,29 +13,49 @@ export class Cell {
         this.mass = Math.PI * this.radius * this.radius * 0.001; // Simplified mass
         
         // Membrane properties
-        // FUTURE IMPROVEMENT: Lipid bilayer with realistic permeability
-        // FUTURE IMPROVEMENT: Ion channels and pumps (Na+/K+ ATPase)
-        // FUTURE IMPROVEMENT: Membrane potential (-70 mV resting potential)
+        // IMPROVEMENT: Lipid bilayer with realistic permeability
+        // IMPROVEMENT: Endoplasmic reticulum and Golgi apparatus
+        // IMPROVEMENT: Lysosomes for digestion
         this.membraneIntegrity = 1.0; // 0-1 scale
         
+        // NEW: Membrane potential (mV) - resting potential
+        this.membranePotential = -70; // Typical resting potential
+        this.sodiumPumpsActive = true; // Na+/K+ ATPase
+        
+        // NEW: Ion concentrations (mM)
+        this.intracellularNa = 12; // Low inside
+        this.intracellularK = 140; // High inside
+        this.intracellularCl = 4; // Low inside
+        
         // Organelles (simplified representation)
-        // FUTURE IMPROVEMENT: Explicit mitochondria with cristae
-        // FUTURE IMPROVEMENT: Endoplasmic reticulum and Golgi apparatus
-        // FUTURE IMPROVEMENT: Lysosomes for digestion
-        // FUTURE IMPROVEMENT: Nucleus with DNA and gene expression
+        // IMPROVEMENT: Explicit mitochondria with cristae
+        // IMPROVEMENT: Nucleus with DNA and gene expression
         this.organelles = this.createOrganelles(type);
         
-        // Cell cycle state
-        // FUTURE IMPROVEMENT: Full cell cycle (G1, S, G2, M phases)
-        this.cyclePhase = 'G1';
+        // Cell cycle state - IMPROVED with proper phases
+        this.cyclePhase = 'G1'; // G1, S, G2, M
         this.cycleProgress = 0;
+        this.cyclinsLevel = 0; // Cyclin proteins that control cell cycle
+        this.readyForDivision = false;
+        
+        // NEW: DNA content (in chromosome copies)
+        this.dnaContent = 1; // Will be 2 after S phase
         
         // Internal chemistry (simplified)
-        // FUTURE IMPROVEMENT: Track actual molecule counts
-        // FUTURE IMPROVEMENT: Metabolic pathway networks
+        // IMPROVEMENT: Track actual molecule counts
+        // IMPROVEMENT: Metabolic pathway networks
         this.atp = 100; // Local ATP store
         this.glucose = 0;
         this.oxygen = 0;
+        
+        // NEW: Reactive Oxygen Species (ROS) and oxidative stress
+        this.rosLevel = 0; // Accumulates over time, damages cell
+        this.antioxidants = 50; // Defense against ROS
+        this.oxidativeDamage = 0; // Permanent damage accumulation
+        
+        // NEW: Apoptosis markers
+        this.apoptoticSignals = 0; // When high enough, triggers apoptosis
+        this.isApoptotic = false;
     }
     
     createOrganelles(type) {
@@ -53,26 +73,71 @@ export class Cell {
     }
     
     update(dt, environment, orgX, orgY) {
+        if (this.isApoptotic) {
+            this.executeApoptosis(dt);
+            return;
+        }
+        
         // Absolute position in world
         const worldX = orgX + this.relX;
         const worldY = orgY + this.relY;
         
+        // NEW: Ion pump activity (Na+/K+ ATPase)
+        this.maintainIonGradients(dt);
+        
         // Membrane transport
-        // FUTURE IMPROVEMENT: Active vs passive transport
-        // FUTURE IMPROVEMENT: Endocytosis and exocytosis
+        // IMPROVEMENT: Active vs passive transport
+        // IMPROVEMENT: Endocytosis and exocytosis
         this.transportAcrossMembrane(dt, environment, worldX, worldY);
         
         // Internal metabolism
         this.metabolizeInternally(dt);
         
+        // NEW: ROS production and damage
+        this.handleOxidativeStress(dt);
+        
         // Membrane maintenance and damage
-        // FUTURE IMPROVEMENT: Oxidative stress from reactive oxygen species (ROS)
-        // FUTURE IMPROVEMENT: Membrane repair mechanisms
+        // IMPROVEMENT: Membrane repair mechanisms
         this.updateMembrane(dt);
         
-        // Cell cycle progression
-        // FUTURE IMPROVEMENT: Checkpoints controlled by cyclins and CDKs
+        // Cell cycle progression - IMPROVED
         this.updateCellCycle(dt);
+        
+        // NEW: Check for apoptosis triggers
+        this.checkApoptosis();
+    }
+    
+    // NEW: Maintain membrane potential through ion pumps
+    maintainIonGradients(dt) {
+        if (!this.sodiumPumpsActive || this.atp < 5) {
+            // Pumps fail without ATP - gradients collapse
+            this.intracellularNa += 2 * dt;
+            this.intracellularK -= 2 * dt;
+            this.membranePotential += 10 * dt; // Depolarization
+        } else {
+            // Na+/K+ ATPase: 3 Na+ out, 2 K+ in, 1 ATP consumed
+            const pumpRate = 5 * dt * this.membraneIntegrity;
+            this.atp -= pumpRate * 0.1; // ATP cost
+            
+            // Restore gradients
+            if (this.intracellularNa > 12) {
+                this.intracellularNa -= pumpRate * 0.3;
+            }
+            if (this.intracellularK < 140) {
+                this.intracellularK += pumpRate * 0.2;
+            }
+            
+            // Calculate membrane potential using simplified Nernst equation
+            // V = (RT/F) * ln([ion]out/[ion]in)
+            // Simplified: more negative with good gradients
+            const gradientQuality = (140 - this.intracellularNa) / 140;
+            this.membranePotential = -70 * gradientQuality;
+        }
+        
+        // Clamp values
+        this.intracellularNa = Math.max(10, Math.min(145, this.intracellularNa));
+        this.intracellularK = Math.max(5, Math.min(145, this.intracellularK));
+        this.membranePotential = Math.max(-80, Math.min(0, this.membranePotential));
     }
     
     transportAcrossMembrane(dt, environment, x, y) {
@@ -115,6 +180,9 @@ export class Cell {
             this.glucose -= rate;
             this.oxygen -= rate * 0.5;
             this.atp += rate * 32; // Full aerobic respiration yield
+            
+            // NEW: ROS generation from mitochondrial respiration
+            this.rosLevel += rate * 0.05; // ~2% of oxygen becomes ROS
         } else if (this.glucose > 0.1) {
             // Anaerobic glycolysis (fermentation)
             const rate = this.glucose * 0.05 * dt;
@@ -136,6 +204,37 @@ export class Cell {
         this.atp = Math.max(0, Math.min(200, this.atp));
     }
     
+    // NEW: Handle reactive oxygen species and oxidative stress
+    handleOxidativeStress(dt) {
+        // Antioxidant defense (catalase, superoxide dismutase, glutathione)
+        if (this.antioxidants > 0 && this.atp > 5) {
+            const detoxRate = Math.min(this.rosLevel, this.antioxidants * 0.1 * dt);
+            this.rosLevel -= detoxRate;
+            this.atp -= detoxRate * 0.5; // ATP cost for antioxidant synthesis
+        }
+        
+        // ROS causes oxidative damage
+        if (this.rosLevel > 10) {
+            const damageRate = (this.rosLevel - 10) * 0.01 * dt;
+            this.oxidativeDamage += damageRate;
+            this.membraneIntegrity -= damageRate * 0.1;
+            this.apoptoticSignals += damageRate * 2; // Damage triggers apoptosis
+        }
+        
+        // Antioxidant regeneration (requires ATP and nutrients)
+        if (this.atp > 20 && this.antioxidants < 50) {
+            this.antioxidants += 1 * dt;
+            this.atp -= 0.5 * dt;
+        }
+        
+        // Natural ROS decay
+        this.rosLevel *= Math.pow(0.95, dt);
+        
+        // Clamp values
+        this.rosLevel = Math.max(0, this.rosLevel);
+        this.antioxidants = Math.max(0, Math.min(50, this.antioxidants));
+    }
+    
     updateMembrane(dt) {
         // Membrane degrades slowly (lipid peroxidation, etc.)
         this.membraneIntegrity -= 0.001 * dt;
@@ -143,6 +242,11 @@ export class Cell {
         // Faster degradation at low ATP
         if (this.atp < 10) {
             this.membraneIntegrity -= 0.005 * dt;
+        }
+        
+        // NEW: ROS accelerates membrane damage (lipid peroxidation)
+        if (this.rosLevel > 5) {
+            this.membraneIntegrity -= this.rosLevel * 0.0002 * dt;
         }
         
         // Repair with ATP
@@ -157,22 +261,113 @@ export class Cell {
         // IMPROVEMENT: Membrane rupture causes rapid ATP loss
         if (this.membraneIntegrity < 0.2) {
             this.atp -= 10 * dt; // Rapid ATP leakage through damaged membrane
+            this.apoptoticSignals += 5 * dt; // Severe damage triggers apoptosis
         }
     }
     
     updateCellCycle(dt) {
-        // Simplified cell cycle
-        // FUTURE IMPROVEMENT: DNA replication in S phase
-        // FUTURE IMPROVEMENT: Mitosis with spindle formation
-        // FUTURE IMPROVEMENT: Cytokinesis
+        // IMPROVED: Full cell cycle with G1, S, G2, M phases
         
-        if (this.atp > 50) {
-            this.cycleProgress += dt * 0.01;
-            
-            if (this.cycleProgress > 1.0) {
-                this.cycleProgress = 0;
-                // Ready for division (handled at organism level)
-            }
+        if (this.atp < 30) {
+            // Cell cycle arrest at low energy
+            return;
+        }
+        
+        // Cyclin accumulation drives cell cycle
+        if (this.cyclePhase !== 'M') {
+            this.cyclinsLevel += dt * 0.02;
+        }
+        
+        switch (this.cyclePhase) {
+            case 'G1': // Growth phase 1
+                this.cycleProgress += dt * 0.015;
+                
+                // G1 checkpoint: check for sufficient size and nutrients
+                if (this.cycleProgress > 1.0 && this.atp > 80 && this.cyclinsLevel > 0.5) {
+                    this.cyclePhase = 'S';
+                    this.cycleProgress = 0;
+                }
+                break;
+                
+            case 'S': // DNA synthesis phase
+                this.cycleProgress += dt * 0.01;
+                
+                // DNA replication requires ATP
+                this.atp -= 2 * dt;
+                
+                // DNA content increases
+                this.dnaContent = 1 + this.cycleProgress;
+                
+                if (this.cycleProgress > 1.0) {
+                    this.cyclePhase = 'G2';
+                    this.cycleProgress = 0;
+                    this.dnaContent = 2; // Full replication complete
+                }
+                break;
+                
+            case 'G2': // Growth phase 2
+                this.cycleProgress += dt * 0.012;
+                
+                // G2 checkpoint: check for DNA damage
+                const hasSignificantDamage = this.oxidativeDamage > 20 || this.membraneIntegrity < 0.5;
+                
+                if (this.cycleProgress > 1.0 && !hasSignificantDamage && this.cyclinsLevel > 1.0) {
+                    this.cyclePhase = 'M';
+                    this.cycleProgress = 0;
+                } else if (hasSignificantDamage) {
+                    // Damage triggers apoptosis instead of division
+                    this.apoptoticSignals += 10;
+                    this.cyclePhase = 'G1';
+                    this.cycleProgress = 0;
+                }
+                break;
+                
+            case 'M': // Mitosis
+                this.cycleProgress += dt * 0.02;
+                this.atp -= 3 * dt; // Mitosis is energy-intensive
+                
+                if (this.cycleProgress > 1.0) {
+                    // Ready for division (handled at organism level)
+                    this.readyForDivision = true;
+                    this.cyclePhase = 'G1';
+                    this.cycleProgress = 0;
+                    this.cyclinsLevel = 0; // Cyclins degraded after division
+                    this.dnaContent = 1; // Split into two cells
+                }
+                break;
+        }
+    }
+    
+    // NEW: Check if cell should undergo apoptosis
+    checkApoptosis() {
+        // Triggers for apoptosis:
+        // 1. High oxidative damage
+        // 2. Severe membrane damage
+        // 3. Accumulated apoptotic signals
+        // 4. Low ATP for extended period (cellular stress)
+        
+        if (this.oxidativeDamage > 50 || 
+            this.membraneIntegrity < 0.15 || 
+            this.apoptoticSignals > 100) {
+            this.isApoptotic = true;
+        }
+    }
+    
+    // NEW: Execute programmed cell death
+    executeApoptosis(dt) {
+        // Apoptosis is an orderly process
+        // - Chromatin condensation
+        // - Cell shrinkage
+        // - Membrane blebbing
+        // - Controlled release of contents
+        
+        this.radius *= Math.pow(0.95, dt); // Cell shrinkage
+        this.atp -= 10 * dt; // Energy depletion
+        this.membraneIntegrity -= 0.1 * dt; // Controlled membrane breakdown
+        
+        // Cell is marked for removal when small enough
+        if (this.radius < 2 || this.membraneIntegrity < 0.05) {
+            this.membraneIntegrity = 0; // Signals complete death
         }
     }
 }

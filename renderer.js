@@ -259,6 +259,16 @@ export class Renderer {
             const x = organism.x + cell.relX;
             const y = organism.y + cell.relY;
             
+            // NEW: Visual indicator for apoptotic cells
+            if (cell.isApoptotic) {
+                ctx.globalAlpha = 0.5;
+                ctx.beginPath();
+                ctx.arc(x, y, cell.radius * 1.5, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 50, 50, 0.3)';
+                ctx.fill();
+                ctx.globalAlpha = 1.0;
+            }
+            
             // Cell membrane
             ctx.beginPath();
             ctx.arc(x, y, cell.radius, 0, Math.PI * 2);
@@ -277,9 +287,10 @@ export class Renderer {
             
             ctx.fill();
             
-            // NEW: Membrane health indicator
+            // NEW: Membrane health and electrical activity indicator
             const healthRatio = cell.membraneIntegrity;
-            ctx.strokeStyle = `rgba(255, ${255 * healthRatio}, ${255 * healthRatio}, ${0.3 + healthRatio * 0.4})`;
+            const electricalActivity = (cell.membranePotential + 70) / 70; // 0-1 scale
+            ctx.strokeStyle = `rgba(${255 * (1 - electricalActivity)}, ${255 * healthRatio}, ${255 * electricalActivity}, ${0.3 + healthRatio * 0.4})`;
             ctx.lineWidth = 1.5 / this.zoom;
             ctx.stroke();
             
@@ -289,13 +300,29 @@ export class Renderer {
             ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
             ctx.fill();
             
-            // NEW: Show if cell is dividing (high ATP)
-            if (cell.atp > 80 && this.zoom > 0.6) {
-                ctx.strokeStyle = 'rgba(100, 200, 255, 0.6)';
+            // NEW: Show cell cycle phase with colored ring
+            if (this.zoom > 0.6 && cell.cyclePhase !== 'G1') {
+                const phaseColors = {
+                    'S': 'rgba(100, 150, 255, 0.6)',
+                    'G2': 'rgba(150, 100, 255, 0.6)',
+                    'M': 'rgba(255, 150, 100, 0.6)'
+                };
+                
+                ctx.strokeStyle = phaseColors[cell.cyclePhase] || 'rgba(255, 255, 255, 0.6)';
                 ctx.lineWidth = 2 / this.zoom;
                 ctx.beginPath();
-                ctx.arc(x, y, cell.radius * 1.2, 0, Math.PI * 2);
+                ctx.arc(x, y, cell.radius * 1.2, 0, Math.PI * 2 * cell.cycleProgress);
                 ctx.stroke();
+            }
+            
+            // NEW: Show ROS level as red glow when high
+            if (cell.rosLevel > 10 && this.zoom > 0.5) {
+                ctx.globalAlpha = Math.min(0.4, cell.rosLevel / 50);
+                ctx.beginPath();
+                ctx.arc(x, y, cell.radius * 1.5, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 100, 0, 0.5)';
+                ctx.fill();
+                ctx.globalAlpha = 1.0;
             }
         }
         

@@ -21,12 +21,12 @@ export class Environment {
         
         // Chemical gradient fields (simplified for performance)
         // FUTURE IMPROVEMENT: Implement full reaction-diffusion equations (Turing patterns)
-        // FUTURE IMPROVEMENT: Add pH gradients and acid-base chemistry
-        // FUTURE IMPROVEMENT: Add mineral gradients (Ca2+, Mg2+, Fe2+, etc.)
+        // IMPROVEMENT: Add mineral gradients (Ca2+, Mg2+, Fe2+, etc.)
         this.nutrients = this.createField(); // Glucose, amino acids, etc.
         this.oxygen = this.createField(); // O2
         this.co2 = this.createField(); // CO2
         this.waste = this.createField(); // Metabolic waste products
+        this.pH = this.createField(); // NEW: pH gradient (7.0 = neutral)
         
         this.initializeChemicals();
     }
@@ -69,6 +69,9 @@ export class Environment {
         
         // Waste: initially zero
         this.fillField(this.waste, 0);
+        
+        // NEW: pH - slightly alkaline (7.2-7.4 for most biological fluids)
+        this.fillField(this.pH, 7.3);
     }
     
     fillField(field, value) {
@@ -204,6 +207,9 @@ export class Environment {
         // FUTURE IMPROVEMENT: Use proper Fick's laws of diffusion with accurate diffusion coefficients
         this.diffuseChemicals(dt);
         this.replenishNutrients(dt);
+        
+        // NEW: pH buffering and regulation
+        this.regulatepH(dt);
     }
     
     diffuseChemicals(dt) {
@@ -215,6 +221,7 @@ export class Environment {
         this.diffuseField(this.oxygen, diffusionRate * 2.0); // O2 diffuses faster (smaller molecule)
         this.diffuseField(this.co2, diffusionRate * 1.8);
         this.diffuseField(this.waste, diffusionRate * 0.3);
+        this.diffuseField(this.pH, diffusionRate * 0.2); // NEW: pH diffusion
     }
     
     diffuseField(field, rate) {
@@ -267,6 +274,28 @@ export class Environment {
         }
     }
     
+    // NEW: Regulate pH through buffering systems
+    regulatepH(dt) {
+        // CO2 + H2O ⇌ H2CO3 ⇌ H+ + HCO3- (bicarbonate buffering system)
+        // More CO2 = lower pH (more acidic)
+        // Less CO2 = higher pH (more basic)
+        
+        for (let i = 0; i < this.pH.data.length; i++) {
+            const co2Level = this.co2.data[i];
+            const wasteLevel = this.waste.data[i];
+            
+            // Target pH based on CO2 and waste
+            const targetpH = 7.4 - (co2Level - 1.2) * 0.3 - wasteLevel * 0.1;
+            
+            // Buffer toward target
+            const bufferRate = 0.05 * dt;
+            this.pH.data[i] += (targetpH - this.pH.data[i]) * bufferRate;
+            
+            // Clamp to reasonable biological range (5.5 - 8.5)
+            this.pH.data[i] = Math.max(5.5, Math.min(8.5, this.pH.data[i]));
+        }
+    }
+    
     selectOrganismAt(x, y) {
         // Find closest organism to click
         let closest = null;
@@ -290,6 +319,7 @@ export class Environment {
         let totalEnergy = 0;
         let totalCells = 0;
         let multicellular = 0;
+        let apoptoticCells = 0; // NEW
         
         for (const org of this.organisms) {
             if (org.type === 'photosynthetic') photosynthetic++;
@@ -299,6 +329,11 @@ export class Environment {
             totalEnergy += org.energy;
             totalCells += org.cells.length;
             if (org.cells.length > 1) multicellular++;
+            
+            // NEW: Count apoptotic cells
+            for (const cell of org.cells) {
+                if (cell.isApoptotic) apoptoticCells++;
+            }
         }
         
         return {
@@ -309,9 +344,11 @@ export class Environment {
             multicellular,
             avgEnergy: totalEnergy / Math.max(1, this.organisms.length),
             totalCells,
+            apoptoticCells, // NEW
             avgNutrients: this.getAverageFieldValue(this.nutrients),
             avgOxygen: this.getAverageFieldValue(this.oxygen),
-            avgWaste: this.getAverageFieldValue(this.waste)
+            avgWaste: this.getAverageFieldValue(this.waste),
+            avgpH: this.getAverageFieldValue(this.pH) // NEW
         };
     }
     

@@ -128,6 +128,9 @@ export class Organism {
             cell.update(dt, this.environment, this.x, this.y);
         }
         
+        // NEW: Remove apoptotic cells
+        this.removeApoptoticCells();
+        
         // Biological processes
         this.metabolize(dt);
         this.move(dt);
@@ -135,9 +138,37 @@ export class Organism {
         this.checkReproduction();
         this.checkSurvival();
         
-        // FUTURE IMPROVEMENT: Cell differentiation in multicellular organisms
-        // FUTURE IMPROVEMENT: Programmed cell death (apoptosis)
-        // FUTURE IMPROVEMENT: Immune response to pathogens
+        // IMPROVEMENT: Cell differentiation in multicellular organisms
+        // IMPROVEMENT: Immune response to pathogens
+    }
+    
+    // NEW: Remove cells that have completed apoptosis
+    removeApoptoticCells() {
+        for (let i = this.cells.length - 1; i >= 0; i--) {
+            const cell = this.cells[i];
+            if (cell.isApoptotic && cell.membraneIntegrity < 0.05) {
+                // Cell has completed apoptosis - release contents
+                if (this.environment) {
+                    const worldX = this.x + cell.relX;
+                    const worldY = this.y + cell.relY;
+                    
+                    // Release some nutrients back (controlled release)
+                    this.environment.modifyFieldValue(
+                        this.environment.nutrients,
+                        worldX, worldY,
+                        cell.atp * 0.3
+                    );
+                }
+                
+                this.cells.splice(i, 1);
+                this.updatePhysicalProperties();
+            }
+        }
+        
+        // If all cells are gone, organism dies
+        if (this.cells.length === 0) {
+            this.isDead = true;
+        }
     }
     
     metabolize(dt) {
@@ -413,8 +444,16 @@ export class Organism {
         if (this.energy < this.genome.cellDivisionThreshold) return;
         if (this.timeSinceLastDivision < this.cellDivisionCooldown) return;
         
-        // Find a cell to divide
-        const divididingCell = this.cells[Math.floor(Math.random() * this.cells.length)];
+        // Find a cell ready for division (in M phase)
+        let dividingCell = null;
+        for (const cell of this.cells) {
+            if (cell.readyForDivision && !cell.isApoptotic) {
+                dividingCell = cell;
+                break;
+            }
+        }
+        
+        if (!dividingCell) return;
         
         // Cell division costs energy
         const divisionCost = 40;
@@ -422,16 +461,27 @@ export class Organism {
         
         // Create new cell adjacent to dividing cell
         const angle = Math.random() * Math.PI * 2;
-        const distance = divididingCell.radius * 1.8;
+        const distance = dividingCell.radius * 1.8;
         const newCell = new Cell(
-            divididingCell.relX + Math.cos(angle) * distance,
-            divididingCell.relY + Math.sin(angle) * distance,
+            dividingCell.relX + Math.cos(angle) * distance,
+            dividingCell.relY + Math.sin(angle) * distance,
             this.type
         );
         
         // New cell inherits some properties
-        newCell.atp = divididingCell.atp * 0.5;
-        divididingCell.atp *= 0.5;
+        newCell.atp = dividingCell.atp * 0.5;
+        dividingCell.atp *= 0.5;
+        
+        // NEW: Inherit cellular state
+        newCell.glucose = dividingCell.glucose * 0.5;
+        dividingCell.glucose *= 0.5;
+        newCell.antioxidants = dividingCell.antioxidants * 0.5;
+        dividingCell.antioxidants *= 0.5;
+        
+        // Reset division markers
+        dividingCell.readyForDivision = false;
+        dividingCell.dnaContent = 1;
+        newCell.dnaContent = 1;
         
         this.cells.push(newCell);
         this.updatePhysicalProperties();

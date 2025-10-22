@@ -88,10 +88,12 @@ export class UI {
             <div><span class="stat-label">Decomposers:</span> <span class="stat-value">${stats.decomposer}</span></div>
             <div><span class="stat-label">Multicellular:</span> <span class="stat-value">${stats.multicellular}</span></div>
             <div><span class="stat-label">Total Cells:</span> <span class="stat-value">${stats.totalCells}</span></div>
+            <div><span class="stat-label">Apoptotic Cells:</span> <span class="stat-value">${stats.apoptoticCells}</span></div>
             <div><span class="stat-label">Avg Energy:</span> <span class="stat-value">${stats.avgEnergy.toFixed(1)}</span></div>
             <div><span class="stat-label">Avg Nutrients:</span> <span class="stat-value">${stats.avgNutrients.toFixed(2)} mM</span></div>
             <div><span class="stat-label">Avg Oxygen:</span> <span class="stat-value">${stats.avgOxygen.toFixed(2)} mM</span></div>
             <div><span class="stat-label">Avg Waste:</span> <span class="stat-value">${stats.avgWaste.toFixed(2)} mM</span></div>
+            <div><span class="stat-label">Avg pH:</span> <span class="stat-value">${stats.avgpH.toFixed(2)}</span></div>
         `;
         
         document.getElementById('stats').innerHTML = html;
@@ -107,6 +109,23 @@ export class UI {
         
         const info = organism.getInfo();
         
+        // NEW: Show cell cycle and stress information
+        let cellDetails = '';
+        if (organism.cells.length > 0) {
+            const cell = organism.cells[0];
+            cellDetails = `
+                <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1);">
+                    <strong>Cell Details:</strong><br>
+                    <small>
+                    Cycle: ${cell.cyclePhase} (${(cell.cycleProgress * 100).toFixed(0)}%)<br>
+                    Membrane: ${(cell.membraneIntegrity * 100).toFixed(0)}% | ${cell.membranePotential.toFixed(0)} mV<br>
+                    ROS: ${cell.rosLevel.toFixed(1)} | Damage: ${cell.oxidativeDamage.toFixed(1)}<br>
+                    ${cell.isApoptotic ? '<span style="color: #ff6666;">⚠ APOPTOTIC</span>' : ''}
+                    </small>
+                </div>
+            `;
+        }
+        
         const html = `
             <div><strong>Type:</strong> ${info.type}</div>
             <div><strong>Cells:</strong> ${info.cells}</div>
@@ -116,6 +135,7 @@ export class UI {
             <div><strong>Radius:</strong> ${info.radius}μm</div>
             <div><strong>Mass:</strong> ${info.mass}pg</div>
             <div><strong>Speed:</strong> ${info.speed}μm/s</div>
+            ${cellDetails}
             <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1);">
                 <strong>Genome:</strong><br>
                 <small>
