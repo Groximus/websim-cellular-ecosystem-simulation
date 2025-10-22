@@ -76,6 +76,32 @@ export class UI {
             if (e.key === '4') this.simulation.renderer.setVisualizationMode('energy');
             if (e.key === 'm') this.simulation.renderer.toggleMinimap();
         });
+        
+        // Help Modal
+        const modal = document.getElementById('helpModal');
+        const helpBtn = document.getElementById('helpButton');
+        const closeBtn = document.getElementsByClassName('close')[0];
+        
+        helpBtn.addEventListener('click', () => {
+            modal.style.display = 'block';
+        });
+        
+        closeBtn.addEventListener('click', () => {
+            modal.style.display = 'none';
+        });
+        
+        window.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                modal.style.display = 'none';
+            }
+        });
+        
+        // Close modal with Escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal.style.display === 'block') {
+                modal.style.display = 'none';
+            }
+        });
     }
     
     updateStats() {

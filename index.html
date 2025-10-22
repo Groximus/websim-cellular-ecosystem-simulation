@@ -18,6 +18,7 @@
         <header>
             <h1>Cellular Ecosystem Simulation</h1>
             <p>Real-time biological simulation based on actual cellular biology</p>
+            <button id="helpButton" style="position: absolute; top: 1rem; right: 2rem; padding: 0.5rem 1rem;">Help & Info</button>
         </header>
         
         <div class="main-content">
@@ -67,6 +68,74 @@
                     <div id="organismInfo">Click an organism to see details<br><br><small>Press 1-4 to change view<br>Press M to toggle minimap</small></div>
                 </div>
             </div>
+        </div>
+    </div>
+    
+    <div id="helpModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>About This Simulation</h2>
+            
+            <h3>What Is This?</h3>
+            <p>This is a real-time cellular ecosystem simulation based on actual biological processes. Each organism is composed of one or more cells that metabolize, grow, reproduce, and die according to real biochemical principles.</p>
+            
+            <h3>Organism Types</h3>
+            <ul>
+                <li><strong>Photosynthetic (Green):</strong> Like algae or cyanobacteria. Use light and CO₂ to produce energy through photosynthesis. Release O₂ as a byproduct.</li>
+                <li><strong>Heterotrophic (Red):</strong> Like bacteria or protozoa. Consume nutrients from the environment and other organisms. Require O₂ for efficient metabolism.</li>
+                <li><strong>Decomposer (Brown):</strong> Break down waste products and dead organic matter, recycling nutrients back into the ecosystem.</li>
+            </ul>
+            
+            <h3>Biological Systems Simulated</h3>
+            <ul>
+                <li><strong>Cellular Respiration:</strong> Aerobic (32 ATP) and anaerobic (2 ATP) pathways</li>
+                <li><strong>Photosynthesis:</strong> Light-dependent CO₂ fixation with O₂ production</li>
+                <li><strong>Cell Cycle:</strong> G1, S, G2, M phases with checkpoints</li>
+                <li><strong>Oxidative Stress:</strong> ROS production, antioxidant defense, cellular damage</li>
+                <li><strong>Apoptosis:</strong> Programmed cell death triggered by damage or stress</li>
+                <li><strong>Cell-Cell Communication:</strong> Gap junctions, paracrine signaling, contact inhibition</li>
+                <li><strong>Membrane Potential:</strong> Na⁺/K⁺ ATPase pumps maintain electrical gradients</li>
+                <li><strong>Differentiation:</strong> Cells specialize into protective, metabolic, or structural roles</li>
+                <li><strong>ECM Production:</strong> Extracellular matrix provides structure in multicellular organisms</li>
+            </ul>
+            
+            <h3>Chemical Gradients</h3>
+            <ul>
+                <li><strong>Nutrients:</strong> Glucose and organic molecules (green visualization)</li>
+                <li><strong>Oxygen:</strong> Required for aerobic respiration (cyan visualization)</li>
+                <li><strong>CO₂:</strong> Product of respiration, substrate for photosynthesis</li>
+                <li><strong>Waste:</strong> Metabolic byproducts that can be toxic</li>
+                <li><strong>pH:</strong> Regulated through bicarbonate buffering (CO₂ + H₂O ⇌ H⁺ + HCO₃⁻)</li>
+                <li><strong>Signaling Molecules:</strong> Cell communication via growth factors and stress signals</li>
+            </ul>
+            
+            <h3>Multicellular Growth</h3>
+            <p>Organisms can grow from single cells to multicellular structures through cell division. Cells maintain connections through:</p>
+            <ul>
+                <li><strong>Adhesion Molecules:</strong> Cadherins and other proteins hold cells together</li>
+                <li><strong>Gap Junctions:</strong> Direct cytoplasmic connections for sharing ATP, ions, and signals</li>
+                <li><strong>ECM:</strong> Structural scaffold secreted by cells</li>
+            </ul>
+            <p>Cells can differentiate into specialized roles based on position and signaling, creating division of labor.</p>
+            
+            <h3>Controls</h3>
+            <ul>
+                <li><strong>Click & Drag:</strong> Pan the camera</li>
+                <li><strong>Mouse Wheel:</strong> Zoom in/out</li>
+                <li><strong>Click Organism:</strong> Select and view detailed stats</li>
+                <li><strong>Keys 1-4:</strong> Switch visualization modes (normal, nutrients, oxygen, energy)</li>
+                <li><strong>Key M:</strong> Toggle minimap</li>
+            </ul>
+            
+            <h3>Environmental Parameters</h3>
+            <ul>
+                <li><strong>Light Intensity:</strong> Affects photosynthesis rate</li>
+                <li><strong>Temperature:</strong> Affects all metabolic rates (Q10 = 2)</li>
+                <li><strong>Nutrient Richness:</strong> Base availability of organic molecules</li>
+            </ul>
+            
+            <h3>Genetic Evolution</h3>
+            <p>Each organism has a genome that affects metabolic rate, reproduction threshold, speed, efficiency, and lifespan. When reproducing, mutations can occur, allowing natural selection over generations.</p>
         </div>
     </div>
     
