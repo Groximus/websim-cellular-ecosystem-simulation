@@ -332,6 +332,15 @@ input[type="range"]::-moz-range-thumb {
     opacity: 0.85;
 }
 
+.event-item.clickable {
+    cursor: pointer;
+}
+
+.event-item.clickable:focus {
+    outline: 2px solid rgba(255,255,0,0.15);
+    outline-offset: 2px;
+}
+
 .event-item .timestamp {
     opacity: 0.5;
     font-size: 0.7rem;
