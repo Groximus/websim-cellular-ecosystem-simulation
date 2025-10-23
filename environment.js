@@ -118,7 +118,7 @@ export class Environment {
         
         // Log organism creation
         if (organism.generation > 1) {
-            this.logEvent('birth', `${organism.type} born (gen ${organism.generation})`);
+            this.logEvent('birth', `${organism.name} born (gen ${organism.generation})`);
         }
     }
     
@@ -141,7 +141,7 @@ export class Environment {
         if (organism.isDead && (organism.cells.length > 3 || organism.generation > 3)) {
             const cellCount = organism.cells.length;
             const multicellText = cellCount > 1 ? ` (${cellCount} cells)` : '';
-            this.logEvent('death', `${organism.type} died at age ${organism.age.toFixed(1)}s${multicellText}`);
+            this.logEvent('death', `${organism.name} died at age ${organism.age.toFixed(1)}s${multicellText}`);
         }
     }
     
@@ -518,12 +518,11 @@ export class Environment {
         // Called from main.js but we'll define structure here
     }
     
-    logEvent(type, message, target = null) {
+    logEvent(type, message) {
         this.events.push({
             type,
             message,
-            time: this.simulationTime,
-            target
+            time: this.simulationTime
         });
         
         // Keep only last 100 events
