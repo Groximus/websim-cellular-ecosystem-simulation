@@ -518,13 +518,12 @@ export class Environment {
         // Called from main.js but we'll define structure here
     }
     
-    logEvent(type, message, x = null, y = null) {
+    logEvent(type, message, target = null) {
         this.events.push({
             type,
             message,
             time: this.simulationTime,
-            x, // store optional world coordinates
-            y
+            target
         });
         
         // Keep only last 100 events

@@ -90,20 +90,6 @@ export class UI {
         // Start with log expanded
         eventLog.classList.remove('collapsed');
         
-        // Delegated click: move camera to event coordinates when an event item is clicked
-        eventLog.addEventListener('click', (e) => {
-            const item = e.target.closest('.event-item[data-x][data-y]');
-            if (!item) return;
-            const x = parseFloat(item.getAttribute('data-x'));
-            const y = parseFloat(item.getAttribute('data-y'));
-            if (Number.isFinite(x) && Number.isFinite(y)) {
-                const r = this.simulation.renderer;
-                r.targetCameraX = x;
-                r.targetCameraY = y;
-                r.targetZoom = Math.max(0.4, Math.min(2.0, r.targetZoom)); // gentle zoom clamp
-            }
-        });
-        
         // Help Modal
         const modal = document.getElementById('helpModal');
         const helpBtn = document.getElementById('helpButton');
@@ -159,15 +145,24 @@ export class UI {
         const events = this.simulation.environment.getRecentEvents(20);
         const html = events.map(event => {
             const timeStr = event.time.toFixed(1) + 's';
-            // Embed coordinates as data attributes when available so the whole item is clickable
-            const coordAttrs = (event.x !== null && event.y !== null) ? `data-x="${event.x}" data-y="${event.y}"` : '';
-            const clickableClass = (event.x !== null && event.y !== null) ? ' clickable' : '';
-            return `<div class="event-item event-${event.type}${clickableClass}" ${coordAttrs} role="button" tabindex="0">
-                <span class="timestamp">[${timeStr}]</span> ${event.message}
+            const link = event.target && event.target.type === 'cell'
+                ? ` <button class="event-jump" data-x="${event.target.x}" data-y="${event.target.y}" data-label="${event.target.label}">${event.target.label}</button>`
+                : '';
+            return `<div class="event-item event-${event.type}">
+                <span class="timestamp">[${timeStr}]</span> ${event.message}${link}
             </div>`;
         }).join('');
-        
         document.getElementById('eventLog').innerHTML = html || '<div class="event-item" style="opacity: 0.5;">No events yet...</div>';
+        document.querySelectorAll('.event-jump').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const x = parseFloat(btn.dataset.x), y = parseFloat(btn.dataset.y);
+                this.simulation.renderer.targetCameraX = x;
+                this.simulation.renderer.targetCameraY = y;
+                this.simulation.renderer.clampCamera();
+                this.simulation.environment.selectOrganismAt(x, y);
+                this.updateOrganismInfo();
+            });
+        });
     }
     
     updateOrganismInfo() {
