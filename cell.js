@@ -82,6 +82,7 @@ export class Cell {
         // NEW: Apoptosis markers
         this.apoptoticSignals = 0; // When high enough, triggers apoptosis
         this.isApoptotic = false;
+        this.isDead = false; // NEW: persistent dead cell flag
         
         // NEW: Cell-cell interaction properties
         this.adhesionStrength = 0.8; // How well this cell sticks to others (cadherins)
@@ -1236,7 +1237,13 @@ export class Cell {
         
         // Cell is marked for removal when small enough
         if (this.radius < 2 || this.membraneIntegrity < 0.05) {
-            this.membraneIntegrity = 0; // Signals complete death
+            // Mark as dead but keep the cell object for scavengers
+            this.membraneIntegrity = 0;
+            this.isApoptotic = false;
+            this.isDead = true;
+            // Freeze metabolic activity
+            this.atp = 0;
+            this.glucose = 0;
         }
     }
 }

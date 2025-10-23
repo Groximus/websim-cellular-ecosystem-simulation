@@ -386,31 +386,19 @@ export class Organism {
     
     // NEW: Remove cells that have completed apoptosis
     removeApoptoticCells() {
-        for (let i = this.cells.length - 1; i >= 0; i--) {
-            const cell = this.cells[i];
-            if (cell.isApoptotic && cell.membraneIntegrity < 0.05) {
-                // Cell has completed apoptosis - release contents
+        // Convert completed-apoptosis cells into persistent dead cells (they remain until consumed)
+        for (const cell of this.cells) {
+            if (cell.isDead) {
+                // dead cells persist; optionally leave small nutrient leak into environment over time
                 if (this.environment) {
                     const worldX = this.x + cell.relX;
                     const worldY = this.y + cell.relY;
-                    
-                    // Release some nutrients back (controlled release)
-                    this.environment.modifyFieldValue(
-                        this.environment.nutrients,
-                        worldX, worldY,
-                        cell.atp * 0.3
-                    );
+                    this.environment.modifyFieldValue(this.environment.nutrients, worldX, worldY, 0.02);
                 }
-                
-                this.cells.splice(i, 1);
-                this.updatePhysicalProperties();
             }
         }
-        
-        // If all cells are gone, organism dies
-        if (this.cells.length === 0) {
-            this.isDead = true;
-        }
+        // Cleanup fully decayed corpses (optional): if many dead cells and tiny radius -> keep until consumed by scavengers
+        this.updatePhysicalProperties();
     }
     
     metabolize(dt) {
@@ -536,6 +524,41 @@ export class Organism {
             );
             
             this.energy += consumed * 3.5; // Increased from 3 to 3.5
+        }
+        
+        // NEW: Actively consume nearby dead cells from other organisms
+        if (this.environment) {
+            // search a small radius around organism for corpses
+            const searchRadius = Math.max(20, this.radius * 1.2);
+            for (const other of this.environment.organisms) {
+                if (other === this || other.isDead) continue;
+                for (let i = other.cells.length - 1; i >= 0; i--) {
+                    const cell = other.cells[i];
+                    if (!cell.isDead) continue;
+                    const worldX = other.x + cell.relX;
+                    const worldY = other.y + cell.relY;
+                    const dist = Math.hypot(worldX - this.x, worldY - this.y);
+                    if (dist < searchRadius) {
+                        // Consume corpse: give energy and nutrients, remove cell from host
+                        const gained = 8 + Math.random() * 6;
+                        this.energy += gained;
+                        this.environment.modifyFieldValue(this.environment.nutrients, worldX, worldY, gained * 0.4);
+                        // create consumption particles
+                        if (this.environment.renderer) {
+                            for (let p = 0; p < 6; p++) {
+                                const angle = Math.random() * Math.PI * 2;
+                                this.environment.renderer.addParticle(worldX, worldY, 'consumption', {
+                                    velocity: { x: Math.cos(angle) * 30, y: Math.sin(angle) * 30 },
+                                    size: 3, maxLife: 0.5
+                                });
+                            }
+                        }
+                        // remove corpse cell from other organism
+                        other.cells.splice(i, 1);
+                        other.updatePhysicalProperties();
+                    }
+                }
+            }
         }
     }
     
@@ -910,13 +933,8 @@ export class Organism {
         }
         
         // IMPROVEMENT: Check for cell membrane rupture
-        let hasViableCell = false;
-        for (const cell of this.cells) {
-            if (cell.membraneIntegrity > 0.2) {
-                hasViableCell = true;
-                break;
-            }
-        }
+        // Consider organism dead only when no viable (non-dead) cells remain
+        const hasViableCell = this.cells.some(c => !c.isDead && c.membraneIntegrity > 0.2);
         if (!hasViableCell) {
             this.isDead = true;
         }
