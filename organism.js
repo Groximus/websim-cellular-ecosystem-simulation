@@ -6,6 +6,8 @@ export class Organism {
         this.x = x;
         this.y = y;
         this.type = type;
+        // Human-readable name for UI (Type-####)
+        this.name = `${type.charAt(0).toUpperCase() + type.slice(1)}-${Math.floor(Math.random() * 9000) + 1000}`;
         
         // IMPROVEMENT: Genetic system with inheritable traits
         this.genome = genome || this.createGenome();
@@ -67,9 +69,6 @@ export class Organism {
         
         // Reference to environment
         this.environment = null;
-        
-        // Unique name for logging and tracking
-        this.name = `${type[0].toUpperCase() + type.slice(1)}-${Organism._nextId = (Organism._nextId || 0) + 1}`;
         
         this.updatePhysicalProperties();
     }
@@ -795,7 +794,7 @@ export class Organism {
         
         // Log multicellular formation - only first time
         if (this.cells.length === 1 && this.environment) {
-            this.environment.logEvent('multicellular', `${this.name} forming multicellular organism`, this.name);
+            this.environment.logEvent('multicellular', `${this.type} forming multicellular organism`);
         }
         
         // Cell division costs energy (reduced cost)
@@ -873,7 +872,7 @@ export class Organism {
         if (this.environment) {
             if (this.cells.length === 5 || this.cells.length === 10 || this.cells.length === 15 || 
                 (this.cells.length >= 20 && this.cells.length % 10 === 0)) {
-                this.environment.logEvent('multicellular', `${this.name} grew to ${this.cells.length} cells`, this.name);
+                this.environment.logEvent('multicellular', `${this.type} grew to ${this.cells.length} cells`);
             }
         }
     }
@@ -1180,7 +1179,6 @@ export class Organism {
         const senescentCells = this.cells.filter(c => c.isSenescent).length;
         
         return {
-            name: this.name,
             type: this.type,
             cells: this.cells.length,
             energy: this.energy.toFixed(1),

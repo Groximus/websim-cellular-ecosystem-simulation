@@ -1195,11 +1195,7 @@ export class Cell {
                 const reason = this.oxidativeDamage > 50 ? 'oxidative damage' :
                              this.membraneIntegrity < 0.15 ? 'membrane failure' :
                              'accumulated stress';
-                // Do not log membrane failure events (suppress these notifications)
-                if (reason !== 'membrane failure') {
-                    const name = this.organism.name || (this.organism.type + ' organism');
-                    this.organism.environment.logEvent('apoptosis', `Cell apoptosis in ${name} (${reason})`, name);
-                }
+                this.organism.environment.logEvent('apoptosis', `Cell apoptosis in ${this.organism.cells.length}-cell organism (${reason})`);
             }
         }
     }
