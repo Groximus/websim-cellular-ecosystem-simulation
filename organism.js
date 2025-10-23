@@ -74,8 +74,9 @@ export class Organism {
     createGenome() {
         // IMPROVEMENT: Genetic traits that can be inherited and mutated
         const baseGenome = {
-            metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.5 : 1.2), // Red cells burn energy faster
-            reproductionThreshold: this.type === 'photosynthetic' ? 160 : (this.type === 'decomposer' ? 170 : 240), // Red cells need much more energy to reproduce
+            metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.5 : 1.2),
+            // Nerfed decomposers: higher reproduction threshold to slow expansion
+            reproductionThreshold: this.type === 'photosynthetic' ? 160 : (this.type === 'decomposer' ? 260 : 240), // Red cells need much more energy to reproduce
             maxSpeed: this.type === 'decomposer' ? 25 : (45 + Math.random() * 10),
             nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 0.95 : 0.6), // Red cells less efficient
             mutationRate: 0.05,
@@ -506,31 +507,16 @@ export class Organism {
     // NEW: Decomposer metabolism
     decompose(dt, tempFactor = 1) {
         // Decomposers break down waste and dead organic matter
-        const waste = this.environment.getFieldValue(
-            this.environment.waste,
-            this.x, this.y
-        );
-        
-        if (waste > 0.1) {
-            const decompositionRate = 3.5 * dt * this.cells.length * tempFactor; // Increased from 3.0 to 3.5
+        const waste = this.environment.getFieldValue(this.environment.waste, this.x, this.y);
+        if (waste > 0.2) {
+            // Nerfed decomposition: slower rate and lower energy yield to prevent rapid expansion
+            const decompositionRate = 1.2 * dt * this.cells.length * tempFactor;
             const consumed = Math.min(waste, decompositionRate);
-            
-            // Consume waste
-            this.environment.modifyFieldValue(
-                this.environment.waste,
-                this.x, this.y,
-                -consumed
-            );
-            
-            // Convert waste back to nutrients (60% efficiency)
-            this.environment.modifyFieldValue(
-                this.environment.nutrients,
-                this.x, this.y,
-                consumed * 0.6
-            );
-            
-            // Gain energy from decomposition
-            this.energy += consumed * 4; // Increased from 3 to 4
+            this.environment.modifyFieldValue(this.environment.waste, this.x, this.y, -consumed);
+            // Lower conversion efficiency
+            this.environment.modifyFieldValue(this.environment.nutrients, this.x, this.y, consumed * 0.35);
+            // Lower energy gain
+            this.energy += consumed * 2.0;
         }
         
         // Also consume nutrients like heterotrophs (but less efficiently)
@@ -696,8 +682,9 @@ export class Organism {
         this.vx *= drag;
         this.vy *= drag;
         
-        // Speed limit based on genome
-        const maxSpeed = this.genome.maxSpeed;
+        // Speed limit based on genome, scaled so smaller organisms are relatively faster
+        const sizeFactor = 1 + (5 / Math.max(1, this.radius)); // smaller radius -> larger factor
+        const maxSpeed = this.genome.maxSpeed * Math.min(3, sizeFactor);
         const speed = Math.hypot(this.vx, this.vy);
         if (speed > maxSpeed) {
             this.vx = (this.vx / speed) * maxSpeed;
@@ -971,8 +958,9 @@ export class Organism {
         // Heterotrophs hunt smaller organisms
         if (this.type === 'heterotrophic' && this.huntingCooldown === 0) {
             if (!this.huntingTarget || this.huntingTarget.isDead) {
-                // Find prey
-                const nearby = this.environment.getNearbyOrganisms(this.x, this.y, 200);
+                // Find prey with extended search radius for heterotrophs (red cells)
+                const searchRadius = 350; // increased search range
+                const nearby = this.environment.getNearbyOrganisms(this.x, this.y, searchRadius);
                 let bestPrey = null;
                 let bestScore = 0;
                 
@@ -1031,8 +1019,9 @@ export class Organism {
         this.vx *= drag;
         this.vy *= drag;
         
-        // Speed limit based on genome
-        const maxSpeed = this.genome.maxSpeed;
+        // Speed limit scaled by organism size so smaller organisms are faster
+        const sizeFactor = 1 + (5 / Math.max(1, this.radius));
+        const maxSpeed = this.genome.maxSpeed * Math.min(3, sizeFactor);
         const speed = Math.hypot(this.vx, this.vy);
         if (speed > maxSpeed) {
             this.vx = (this.vx / speed) * maxSpeed;
