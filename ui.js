@@ -189,6 +189,7 @@ export class UI {
         }
         
         const html = `
+            <div><strong>Name:</strong> ${info.name}</div>
             <div><strong>Type:</strong> ${info.type}</div>
             <div><strong>Cells:</strong> ${info.cells} ${info.senescent > 0 ? `(${info.senescent} senescent)` : ''}</div>
             <div><strong>Energy:</strong> ${info.energy} ATP</div>
