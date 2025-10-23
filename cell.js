@@ -1198,7 +1198,7 @@ export class Cell {
                 // Do not log membrane failure events (suppress these notifications)
                 if (reason !== 'membrane failure') {
                     const name = this.organism.name || (this.organism.type + ' organism');
-                    this.organism.environment.logEvent('apoptosis', `Cell apoptosis in ${name} (${reason})`);
+                    this.organism.environment.logEvent('apoptosis', `Cell apoptosis in ${name} (${reason})`, name);
                 }
             }
         }

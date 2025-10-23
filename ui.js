@@ -145,12 +145,26 @@ export class UI {
         const events = this.simulation.environment.getRecentEvents(20);
         const html = events.map(event => {
             const timeStr = event.time.toFixed(1) + 's';
+            const btn = event.organismName ? ` <button class="event-focus" data-name="${event.organismName}">${event.organismName}</button>` : '';
             return `<div class="event-item event-${event.type}">
-                <span class="timestamp">[${timeStr}]</span> ${event.message}
+                <span class="timestamp">[${timeStr}]</span> ${event.message}${btn}
             </div>`;
         }).join('');
-        
         document.getElementById('eventLog').innerHTML = html || '<div class="event-item" style="opacity: 0.5;">No events yet...</div>';
+        document.querySelectorAll('.event-focus').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const name = btn.dataset.name;
+                const org = this.simulation.environment.organisms.find(o => o.name === name);
+                if (org) {
+                    this.simulation.environment.selectedOrganism = org;
+                    this.simulation.renderer.targetCameraX = org.x;
+                    this.simulation.renderer.targetCameraY = org.y;
+                    this.simulation.renderer.targetZoom = Math.max(1, this.simulation.renderer.targetZoom);
+                    this.simulation.renderer.clampCamera();
+                    this.updateOrganismInfo();
+                }
+            });
+        });
     }
     
     updateOrganismInfo() {

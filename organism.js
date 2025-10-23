@@ -795,7 +795,7 @@ export class Organism {
         
         // Log multicellular formation - only first time
         if (this.cells.length === 1 && this.environment) {
-            this.environment.logEvent('multicellular', `${this.name} forming multicellular organism`);
+            this.environment.logEvent('multicellular', `${this.name} forming multicellular organism`, this.name);
         }
         
         // Cell division costs energy (reduced cost)
@@ -873,7 +873,7 @@ export class Organism {
         if (this.environment) {
             if (this.cells.length === 5 || this.cells.length === 10 || this.cells.length === 15 || 
                 (this.cells.length >= 20 && this.cells.length % 10 === 0)) {
-                this.environment.logEvent('multicellular', `${this.name} grew to ${this.cells.length} cells`);
+                this.environment.logEvent('multicellular', `${this.name} grew to ${this.cells.length} cells`, this.name);
             }
         }
     }
