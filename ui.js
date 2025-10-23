@@ -145,7 +145,7 @@ export class UI {
         const events = this.simulation.environment.getRecentEvents(20);
         const html = events.map(event => {
             const timeStr = event.time.toFixed(1) + 's';
-            const btn = event.organismName ? ` <button class="event-focus" data-name="${event.organismName}">${event.organismName}</button>` : '';
+            const btn = event.organismName ? ` <button class="event-focus" data-name="${event.organismName}" data-x="${event.x ?? ''}" data-y="${event.y ?? ''}">${event.organismName}</button>` : '';
             return `<div class="event-item event-${event.type}">
                 <span class="timestamp">[${timeStr}]</span> ${event.message}${btn}
             </div>`;
@@ -154,12 +154,16 @@ export class UI {
         document.querySelectorAll('.event-focus').forEach(btn => {
             btn.addEventListener('click', () => {
                 const name = btn.dataset.name;
+                const xAttr = btn.dataset.x;
+                const yAttr = btn.dataset.y;
                 const org = this.simulation.environment.organisms.find(o => o.name === name);
-                if (org) {
-                    this.simulation.environment.selectedOrganism = org;
-                    this.simulation.renderer.targetCameraX = org.x;
-                    this.simulation.renderer.targetCameraY = org.y;
-                    this.simulation.renderer.targetZoom = Math.max(1, this.simulation.renderer.targetZoom);
+                const targetX = org ? org.x : (xAttr ? parseFloat(xAttr) : null);
+                const targetY = org ? org.y : (yAttr ? parseFloat(yAttr) : null);
+                if (targetX != null && targetY != null) {
+                    this.simulation.environment.selectedOrganism = org || null;
+                    this.simulation.renderer.targetCameraX = targetX;
+                    this.simulation.renderer.targetCameraY = targetY;
+                    this.simulation.renderer.targetZoom = Math.max(1.2, this.simulation.renderer.targetZoom);
                     this.simulation.renderer.clampCamera();
                     this.updateOrganismInfo();
                 }

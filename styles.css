@@ -343,3 +343,8 @@ input[type="range"]::-moz-range-thumb {
 .event-differentiation { color: #88ddff; }
 .event-multicellular { color: #ff88ff; }
 .event-stress { color: #ffff88; }
+
+.event-focus {
+    font-size: 0.7rem;
+    padding: 0.2rem 0.4rem;
+}

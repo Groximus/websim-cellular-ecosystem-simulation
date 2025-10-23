@@ -519,11 +519,14 @@ export class Environment {
     }
     
     logEvent(type, message, organismName = null) {
+        const org = organismName ? this.organisms.find(o => o.name === organismName) : null;
         this.events.push({
             type,
             message,
             time: this.simulationTime,
-            organismName
+            organismName,
+            x: org ? org.x : null,
+            y: org ? org.y : null
         });
         
         // Keep only last 100 events
