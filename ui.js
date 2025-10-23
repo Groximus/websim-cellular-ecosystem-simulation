@@ -90,6 +90,23 @@ export class UI {
         // Start with log expanded
         eventLog.classList.remove('collapsed');
         
+        // NEW: Event delegation for event log buttons
+        eventLog.addEventListener('click', (e) => {
+            if (e.target.classList.contains('event-focus')) {
+                const name = e.target.dataset.name;
+                const org = this.simulation.environment.organisms.find(o => o.name === name);
+                
+                if (org && !org.isDead) {
+                    this.simulation.environment.selectedOrganism = org;
+                    this.simulation.renderer.targetCameraX = org.x;
+                    this.simulation.renderer.targetCameraY = org.y;
+                    this.simulation.renderer.targetZoom = 1.5;
+                    this.simulation.renderer.clampCamera();
+                    this.updateOrganismInfo();
+                }
+            }
+        });
+        
         // Help Modal
         const modal = document.getElementById('helpModal');
         const helpBtn = document.getElementById('helpButton');
@@ -145,30 +162,12 @@ export class UI {
         const events = this.simulation.environment.getRecentEvents(20);
         const html = events.map(event => {
             const timeStr = event.time.toFixed(1) + 's';
-            const btn = event.organismName ? ` <button class="event-focus" data-name="${event.organismName}" data-x="${event.x ?? ''}" data-y="${event.y ?? ''}">${event.organismName}</button>` : '';
+            const btn = event.organismName ? ` <button class="event-focus" data-name="${event.organismName}">${event.organismName}</button>` : '';
             return `<div class="event-item event-${event.type}">
                 <span class="timestamp">[${timeStr}]</span> ${event.message}${btn}
             </div>`;
         }).join('');
         document.getElementById('eventLog').innerHTML = html || '<div class="event-item" style="opacity: 0.5;">No events yet...</div>';
-        document.querySelectorAll('.event-focus').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const name = btn.dataset.name;
-                const xAttr = btn.dataset.x;
-                const yAttr = btn.dataset.y;
-                const org = this.simulation.environment.organisms.find(o => o.name === name);
-                const targetX = org ? org.x : (xAttr ? parseFloat(xAttr) : null);
-                const targetY = org ? org.y : (yAttr ? parseFloat(yAttr) : null);
-                if (targetX != null && targetY != null) {
-                    this.simulation.environment.selectedOrganism = org || null;
-                    this.simulation.renderer.targetCameraX = targetX;
-                    this.simulation.renderer.targetCameraY = targetY;
-                    this.simulation.renderer.targetZoom = Math.max(1.2, this.simulation.renderer.targetZoom);
-                    this.simulation.renderer.clampCamera();
-                    this.updateOrganismInfo();
-                }
-            });
-        });
     }
     
     updateOrganismInfo() {

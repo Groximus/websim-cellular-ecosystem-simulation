@@ -347,4 +347,22 @@ input[type="range"]::-moz-range-thumb {
 .event-focus {
     font-size: 0.7rem;
     padding: 0.2rem 0.4rem;
+    margin-left: 0.25rem;
+    background: rgba(255, 255, 100, 0.2);
+    border: 1px solid rgba(255, 255, 100, 0.4);
+    color: #fff;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.2s;
+    font-family: inherit;
+}
+
+.event-focus:hover {
+    background: rgba(255, 255, 100, 0.35);
+    border-color: rgba(255, 255, 100, 0.6);
+    transform: scale(1.05);
+}
+
+.event-focus:active {
+    transform: scale(0.95);
 }
