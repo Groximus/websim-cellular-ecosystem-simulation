@@ -145,8 +145,12 @@ export class UI {
         const events = this.simulation.environment.getRecentEvents(20);
         const html = events.map(event => {
             const timeStr = event.time.toFixed(1) + 's';
+            // If event has coordinates, show a small "Go" button that moves the camera to that world position
+            const gotoButton = (event.x !== null && event.y !== null) ? 
+                `<button class="goto-btn" onclick="(function(){const r=window.simulation.renderer; r.targetCameraX=${event.x}; r.targetCameraY=${event.y}; r.targetZoom=1.2;})();">Go</button>` 
+                : '';
             return `<div class="event-item event-${event.type}">
-                <span class="timestamp">[${timeStr}]</span> ${event.message}
+                <span class="timestamp">[${timeStr}]</span> ${event.message} ${gotoButton}
             </div>`;
         }).join('');
         

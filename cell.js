@@ -144,8 +144,17 @@ export class Cell {
         this.organism = organism;
         
         if (this.isApoptotic) {
-            this.executeApoptosis(dt);
-            return;
+            this.isApoptotic = true;
+            
+            // Only log apoptosis for cells in large multicellular organisms (significant event)
+            if (this.organism && this.organism.environment && this.organism.cells.length >= 8) {
+                const reason = this.oxidativeDamage > 50 ? 'oxidative damage' :
+                             this.membraneIntegrity < 0.15 || 'accumulated stress';
+                // include world coordinates so UI can jump to event
+                const worldX = this.organism.x + this.relX;
+                const worldY = this.organism.y + this.relY;
+                this.organism.environment.logEvent('apoptosis', `Cell apoptosis in ${this.organism.cells.length}-cell organism (${reason})`, worldX, worldY);
+            }
         }
         
         // Absolute position in world
@@ -1193,9 +1202,11 @@ export class Cell {
             // Only log apoptosis for cells in large multicellular organisms (significant event)
             if (this.organism && this.organism.environment && this.organism.cells.length >= 8) {
                 const reason = this.oxidativeDamage > 50 ? 'oxidative damage' :
-                             this.membraneIntegrity < 0.15 ? 'membrane failure' :
-                             'accumulated stress';
-                this.organism.environment.logEvent('apoptosis', `Cell apoptosis in ${this.organism.cells.length}-cell organism (${reason})`);
+                             this.membraneIntegrity < 0.15 || 'accumulated stress';
+                // include world coordinates so UI can jump to event
+                const worldX = this.organism.x + this.relX;
+                const worldY = this.organism.y + this.relY;
+                this.organism.environment.logEvent('apoptosis', `Cell apoptosis in ${this.organism.cells.length}-cell organism (${reason})`, worldX, worldY);
             }
         }
     }
