@@ -243,6 +243,14 @@ export class Environment {
             }
         }
         
+        // AUTO-SPAWN: Keep ecosystem populated — spawn random organisms if low
+        if (this.organisms.length < 10) {
+            const toSpawn = 10 - this.organisms.length;
+            for (let i = 0; i < toSpawn; i++) {
+                this.spawnRandomOrganism();
+            }
+        }
+        
         // Simulate chemical diffusion and replenishment
         this.diffuseChemicals(dt);
         this.replenishNutrients(dt);
@@ -525,5 +533,65 @@ export class Environment {
     
     getRecentEvents(count = 20) {
         return this.events.slice(-count).reverse();
+    }
+    
+    spawnRandomOrganism() {
+        // Lazy import to avoid circular issues if any; using module-local constructors
+        try {
+            // Prefer to create a mix of types
+            const types = ['photosynthetic', 'heterotrophic', 'decomposer'];
+            const type = types[Math.floor(Math.random() * types.length)];
+            const x = Math.random() * this.width;
+            const y = Math.random() * this.height;
+            
+            // Use global import path (Environment is a module so import at runtime)
+            // eslint-disable-next-line no-undef
+            const { Organism } = require ? require('./organism.js') : window; // fallback (some runtimes)
+        } catch (e) {
+            // runtime import fallback handled below
+        }
+        
+        // Static import path safe construction: dynamically import module
+        import('./organism.js').then(mod => {
+            const Organism = mod.Organism;
+            import('./cell.js').then(cellMod => {
+                const Cell = cellMod.Cell;
+                
+                const x = Math.random() * this.width;
+                const y = Math.random() * this.height;
+                const types = ['photosynthetic', 'heterotrophic', 'decomposer'];
+                const type = types[Math.floor(Math.random() * types.length)];
+                
+                const org = new Organism(x, y, type);
+                
+                // Randomize basic stats
+                org.energy = 60 + Math.random() * 160; // 60 - 220
+                org.energyReserves = Math.random() * 50;
+                org.generation = 1;
+                
+                // Ensure 1-3 cells
+                const targetCells = 1 + Math.floor(Math.random() * 3);
+                while (org.cells.length < targetCells) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist = (org.cells[0]?.radius || 8) * (1 + Math.random() * 1.5);
+                    const relX = (org.cells[0]?.relX || 0) + Math.cos(angle) * dist;
+                    const relY = (org.cells[0]?.relY || 0) + Math.sin(angle) * dist;
+                    const cell = new Cell(relX, relY, type);
+                    // Randomize some cell-level stats for variety
+                    cell.atp = 40 + Math.random() * 140;
+                    cell.membraneIntegrity = 0.6 + Math.random() * 0.4;
+                    org.cells.push(cell);
+                }
+                
+                org.updatePhysicalProperties();
+                this.addOrganism(org);
+            }).catch(() => {
+                // If cell module fails, still add organism with initial cell
+                this.addOrganism(org);
+            });
+        }).catch(err => {
+            // If dynamic import fails (older runtime), skip spawning
+            console.warn('spawnRandomOrganism import failed', err);
+        });
     }
 }
