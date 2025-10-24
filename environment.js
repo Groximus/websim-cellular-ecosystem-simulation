@@ -486,15 +486,22 @@ export class Environment {
     // NEW: Apply damage from environmental toxins
     applyToxinDamage(organism, dt) {
         const toxinLevel = this.getFieldValue(this.toxins, organism.x, organism.y);
-        
+        const wasteLevel = this.getFieldValue(this.waste, organism.x, organism.y);
+        const toxinFactor = 1.5; // 50% stronger toxicity
         if (toxinLevel > 0.1) {
-            // Toxins damage all cells
             for (const cell of organism.cells) {
-                cell.rosLevel += toxinLevel * 5 * dt;
-                cell.stressLevel += toxinLevel * 3 * dt;
+                cell.rosLevel += toxinLevel * 5 * toxinFactor * dt;
+                cell.stressLevel += toxinLevel * 3 * toxinFactor * dt;
             }
-            
-            organism.energy -= toxinLevel * 10 * dt;
+            organism.energy -= toxinLevel * 10 * toxinFactor * dt;
+        }
+        if (wasteLevel > 0.2) {
+            for (const cell of organism.cells) {
+                cell.rosLevel += wasteLevel * 2.5 * dt;
+                cell.stressLevel += wasteLevel * 2.0 * dt;
+                cell.membraneIntegrity -= wasteLevel * 0.001 * dt;
+            }
+            organism.energy -= wasteLevel * 4 * dt;
         }
     }
     
@@ -531,7 +538,7 @@ export class Environment {
         this.diffuseField(this.nutrients, diffusionRate * 0.5);
         this.diffuseField(this.oxygen, diffusionRate * 2.0);
         this.diffuseField(this.co2, diffusionRate * 1.8);
-        this.diffuseField(this.waste, diffusionRate * 0.8); // increased to spread like osmosis
+        this.diffuseField(this.waste, diffusionRate * 1.2); // 50% stronger spread (was 0.8)
         this.diffuseField(this.pH, diffusionRate * 0.2);
         this.diffuseField(this.signalingMolecules, diffusionRate * 1.5);
         this.diffuseField(this.toxins, diffusionRate * 0.4);

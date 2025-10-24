@@ -971,7 +971,10 @@ export class Cell {
         const ageSlow = 1 - Math.min(0.5, orgAge / 200);
         const damageSlow = 1 - Math.min(0.5, (this.misfoldedProteins * 0.02 + this.dnaDamage * 0.03));
         const typeSlow = (this.organism && this.organism.type === 'photosynthetic') ? 0.8 : 1.0;
-        const reproductionModifier = Math.max(0.2, ageSlow * damageSlow * typeSlow);
+        let reproductionModifier = Math.max(0.2, ageSlow * damageSlow * typeSlow);
+        if (this.organism?.type === 'photosynthetic' && this.age > 50 && this.misfoldedProteins > 200 && this.dnaDamage > 10) {
+            reproductionModifier *= 0.5; // strong slowdown under specified conditions
+        }
         
         // Cyclin accumulation drives cell cycle (faster rate)
         if (this.cyclePhase !== 'M') {

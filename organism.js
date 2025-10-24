@@ -703,7 +703,7 @@ export class Organism {
             this.environment.modifyFieldValue(
                 this.environment.waste,
                 this.x, this.y,
-                oxygenUsed * 0.1
+                oxygenUsed * 0.15 // increased by 50% (was 0.1)
             );
             
             // Gain energy (ATP) - aerobic is efficient
@@ -799,8 +799,8 @@ export class Organism {
         // Find a cell ready for division (more lenient conditions)
         let dividingCell = null;
         for (const cell of this.cells) {
-            // Allow division if cell has enough ATP or is ready
-            if ((cell.readyForDivision || cell.atp > 80) && !cell.isApoptotic && cell.membraneIntegrity > 0.5) {
+            const psPenalty = (this.type === 'photosynthetic' && cell.age > 50 && cell.misfoldedProteins > 200 && cell.dnaDamage > 10);
+            if (((cell.readyForDivision || cell.atp > (psPenalty ? 100 : 80)) && !cell.isApoptotic && cell.membraneIntegrity > 0.5)) {
                 dividingCell = cell;
                 break;
             }
