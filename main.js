@@ -17,7 +17,7 @@ class Simulation {
         window.addEventListener('resize', () => this.resizeCanvas());
         
         // Core systems
-        this.environment = new Environment(1000, 1000); // 1000x1000 world
+        this.environment = new Environment(2000, 2000); // 2000x2000 world
         this.renderer = new Renderer(this.canvas, this.ctx, this.environment);
         this.ui = new UI(this);
         
@@ -52,7 +52,7 @@ class Simulation {
         // FUTURE IMPROVEMENT: Add seasonal changes that affect organism behavior
         
         // Add photosynthetic organisms (like algae/cyanobacteria) with better starting conditions
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < 9; i++) {
             const x = Math.random() * this.environment.width;
             const y = Math.random() * this.environment.height;
             const organism = new Organism(x, y, 'photosynthetic');
@@ -61,7 +61,7 @@ class Simulation {
         }
         
         // Add heterotrophic organisms (consumers)
-        for (let i = 0; i < 2; i++) {
+        for (let i = 0; i < 4; i++) {
             const x = Math.random() * this.environment.width;
             const y = Math.random() * this.environment.height;
             const organism = new Organism(x, y, 'heterotrophic');
@@ -70,7 +70,7 @@ class Simulation {
         }
         
         // NEW: Add decomposer organisms
-        for (let i = 0; i < 2; i++) {
+        for (let i = 0; i < 5; i++) {
             const x = Math.random() * this.environment.width;
             const y = Math.random() * this.environment.height;
             const organism = new Organism(x, y, 'decomposer');
@@ -86,6 +86,21 @@ class Simulation {
         let isDragging = false;
         let lastX = 0;
         let lastY = 0;
+        
+        this.canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            
+            // Check for organism click
+            const rect = this.canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            const worldPos = this.renderer.screenToWorld(x, y);
+            
+            this.environment.selectOrganismAt(worldPos.x, worldPos.y);
+            this.ui.updateOrganismInfo();
+        });
         
         this.canvas.addEventListener('mousemove', (e) => {
             if (isDragging) {
