@@ -35,10 +35,9 @@ export class Organism {
         // NEW: Hunting behavior for heterotrophs
         this.huntingTarget = null;
         this.huntingCooldown = 0;
-        
-        // NEW: Timer to force re-evaluation of hunting target (seconds)
-        this._huntingTargetTimer = Math.random() * (30 - 15) + 15;
-        this._previousHuntingTarget = null;
+        // NEW: Retarget timer and previous target tracking
+        this.retargetTimer = 15 + Math.random() * 15;
+        this.previousTargetId = null;
         
         // NEW: Symbiotic relationships
         this.symbioticPartners = [];
@@ -663,42 +662,46 @@ export class Organism {
             }
         }
         
-        // NEW: Enhanced predation with hunting behavior
-        if (this.hhuntingTarget && !this.huntingTarget.isDead) {
-            const dist = Math.hypot(this.huntingTarget.x - this.x, this.huntingTarget.y - this.y);
-            if (dist < this.radius + this.huntingTarget.radius) {
-                // Successful hunt
-                const energyGained = this.huntingTarget.energy * (this.huntingTarget.type === 'photosynthetic' ? 0.75 : 0.55);
-                this.energy += energyGained;
-                this.energyReserves += this.huntingTarget.energyReserves * 0.45;
-                
-                // NEW: Create dramatic consumption effect
-                if (this.environment.renderer) {
-                    for (let i = 0; i < 15; i++) {
-                        const angle = (i / 15) * Math.PI * 2;
-                        const speed = 40 + Math.random() * 30;
-                        this.environment.renderer.addParticle(
-                            this.huntingTarget.x,
-                            this.huntingTarget.y,
-                            'energy',
-                            {
-                                velocity: {
-                                    x: Math.cos(angle) * speed,
-                                    y: Math.sin(angle) * speed
-                                },
-                                color: 'rgba(255, 200, 100, 0.9)',
-                                size: 5,
-                                maxLife: 0.7
-                            }
-                        );
-                    }
-                }
-                
-                this.huntingTarget.isDead = true;
-                this.huntingTarget = null;
-                this.huntingCooldown = 10; // Rest after hunt
+        // NEW: Heterotrophic target selection with priority and cooldown
+        this.selectHuntingTarget();
+    }
+    
+    // NEW: Heterotrophic target selection with priority and cooldown
+    selectHuntingTarget() {
+        if (!this.environment) return;
+
+        // Remember the previous target to avoid repeating immediately
+        const prevId = this.huntingTarget ? this.huntingTarget.name : this.previousTargetId;
+        const searchRadius = 600;
+        const nearby = this.environment.getNearbyOrganisms(this.x, this.y, searchRadius);
+
+        let best = null;
+        let bestScore = -Infinity;
+
+        for (const prey of nearby) {
+            if (prey === this || prey.isDead) continue;
+            // Only hunt smaller organisms
+            if (prey.radius >= this.radius * 0.9) continue;
+
+            // Exclude the immediate previous target
+            if (prevId && prey.name === prevId) continue;
+
+            const dist = Math.hypot(prey.x - this.x, prey.y - this.y);
+            // Priority: photosynthetic > others, and closer is better
+            const typePriority = prey.type === 'photosynthetic' ? 2.0 : 1.0;
+            const sizeBias = Math.max(0.5, (this.radius / Math.max(1, prey.radius)) * 0.4); // slight preference for much smaller
+            const score = typePriority * sizeBias * (1 / (dist + 1));
+
+            if (score > bestScore) {
+                bestScore = score;
+                best = prey;
             }
         }
+
+        // Update target and retarget timer
+        this.previousTargetId = prevId || null;
+        this.huntingTarget = best || null;
+        this.retargetTimer = 15 + Math.random() * 15;
     }
     
     // NEW: Heterotrophic attack siphon vs photosynthetic prey
@@ -1080,55 +1083,15 @@ export class Organism {
         let targetY = 0;
         let hasTarget = false;
         
-        // Heterotrophs hunt smaller organisms
+        // Heterotrophs hunt smaller organisms with timed retargeting
         if (this.type === 'heterotrophic') {
-            // Decrease forced re-evaluation timer
-            this._huntingTargetTimer -= dt;
-            
-            // Re-evaluate target either when current target is dead/missing or timer elapsed
-            const needNewTarget = (!this.huntingTarget || this.huntingTarget.isDead) || (this._huntingTargetTimer <= 0);
-            
-            if (needNewTarget && this.huntingCooldown <= 0) {
-                // Pick a new target within a large search radius, score by type (photosynthetic favored) and proximity
-                const searchRadius = 600;
-                const nearby = this.environment.getNearbyOrganisms(this.x, this.y, searchRadius);
-                let bestPrey = null;
-                let bestScore = -Infinity;
-                
-                for (const prey of nearby) {
-                    if (prey === this || prey.isDead) continue;
-                    // Only target reasonably smaller organisms to represent predation
-                    if (prey.radius >= this.radius * 0.8) continue;
-                    
-                    const dist = Math.hypot(prey.x - this.x, prey.y - this.y) + 1;
-                    // Photosynthetic priority multiplier and distance weighting
-                    const typeBias = prey.type === 'photosynthetic' ? 3.0 : 1.0;
-                    // Prefer higher energy prey too, but strongly prefer photosynthetic and close targets
-                    const score = (prey.energy * 0.6 + (prey.cells.length || 1) * 5) * typeBias / (dist * 0.8 + 1);
-                    
-                    // Avoid selecting the exact same previous target when possible
-                    const isPrevious = this._previousHuntingTarget && this._previousHuntingTarget === prey;
-                    const penalty = isPrevious ? 0.2 : 1.0;
-                    
-                    const finalScore = score * penalty;
-                    if (finalScore > bestScore) {
-                        bestScore = finalScore;
-                        bestPrey = prey;
-                    }
-                }
-                
-                // Assign the new target and reset timers: huntingTargetTimer randomized between 15-30s
-                if (bestPrey && bestPrey !== this.huntingTarget) {
-                    this._previousHuntingTarget = this.huntingTarget;
-                    this.huntingTarget = bestPrey;
-                } else if (!bestPrey) {
-                    // If none found, clear target
-                    this._previousHuntingTarget = this.huntingTarget;
-                    this.huntingTarget = null;
-                }
-                this._huntingTargetTimer = Math.random() * (30 - 15) + 15;
+            this.retargetTimer -= dt;
+
+            // Retarget if timer elapsed, no target, or target dead
+            if (this.retargetTimer <= 0 || !this.huntingTarget || this.huntingTarget.isDead) {
+                this.selectHuntingTarget();
             }
-            
+
             if (this.huntingTarget && !this.huntingTarget.isDead) {
                 targetX = this.huntingTarget.x - this.x;
                 targetY = this.huntingTarget.y - this.y;
