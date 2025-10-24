@@ -982,7 +982,7 @@ export class Organism {
     
     checkReproduction() {
         // Heterotrophics require more cells to divide into a new organism
-        if (this.type === 'heterotrophic' && this.cells.length < 15) return;
+        // remove heterotrophic cell-count restriction
         if (this.energy > this.reproductionThreshold) {
             this.reproduce();
         }
