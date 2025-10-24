@@ -1033,7 +1033,7 @@ export class Cell {
         this.telomereLength = Math.max(0, this.telomereLength);
 
         // NEW: Age-driven health decline
-        const ageFactor = Math.min(1, this.age / 200); // scales up with age
+        const ageFactor = Math.min(1, this.age / 100); // scales up with age; 100s is old
         this.membraneIntegrity -= 0.002 * ageFactor * dt;
         this.metabolicEfficiency = Math.max(0.4, this.metabolicEfficiency - 0.003 * ageFactor * dt);
         this.stressLevel += 0.5 * ageFactor * dt;

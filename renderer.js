@@ -844,17 +844,15 @@ export class Renderer {
             
             // NEW: Enhanced color based on differentiation role and health
             const healthFactor = Math.min(1, cell.atp / 100);
-            
-            if (organism.type === 'photosynthetic') {
-                const greenness = Math.min(255, 100 + healthFactor * 155);
-                ctx.fillStyle = `rgba(0, ${greenness}, 50, 0.8)`;
-            } else if (organism.type === 'decomposer') {
-                const brownness = Math.min(180, 80 + healthFactor * 100);
-                ctx.fillStyle = `rgba(${brownness}, ${brownness * 0.7}, 50, 0.8)`;
-            } else {
-                const redness = Math.min(255, 100 + healthFactor * 155);
-                ctx.fillStyle = `rgba(${redness}, 100, 100, 0.8)`;
-            }
+            // Base color by type
+            let r=0,g=0,b=0;
+            if (organism.type === 'photosynthetic') { g = Math.min(255, 100 + healthFactor * 155); b = 50; }
+            else if (organism.type === 'decomposer') { const br = Math.min(180, 80 + healthFactor * 100); r = br; g = br * 0.7; b = 50; }
+            else { r = Math.min(255, 100 + healthFactor * 155); g = 100; b = 100; }
+            // Age greying: 0 at birth → 1 at 100s
+            const ageT = Math.min(1, cell.age / 100);
+            const grey = 170; r = Math.round(r*(1-ageT) + grey*ageT); g = Math.round(g*(1-ageT) + grey*ageT); b = Math.round(b*(1-ageT) + grey*ageT);
+            ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.8)`;
             
             // NEW: Modify color based on cell role with better visual distinction
             if (cell.cellRole === 'protective' && cell.differentiationLevel > 0.2) {
