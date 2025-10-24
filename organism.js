@@ -1141,7 +1141,10 @@ export class Organism {
         
         // All organisms avoid toxins
         const toxinLevel = this.environment.getFieldValue(this.environment.toxins, this.x, this.y);
-        if (toxinLevel > 0.5) {
+        if (this.type === 'photosynthetic' && toxinLevel > 0.05) {
+            const safe = this.findNearestSafeSpot();
+            if (safe) { targetX = safe.x - this.x; targetY = safe.y - this.y; hasTarget = true; }
+        } else if (toxinLevel > 0.5) {
             const gradient = this.sampleToxinGradient();
             targetX -= gradient.x * 100; // Move away from toxins
             targetY -= gradient.y * 100;
@@ -1354,6 +1357,17 @@ export class Organism {
                 }
             }
         }
+    }
+    
+    findNearestSafeSpot() {
+        const f=this.environment.toxins,res=f.resolution,thr=0.05,max=400;
+        for (let r=res; r<=max; r+=res) {
+            for (let a=0; a<Math.PI*2; a+=Math.PI/12) {
+                const tx=this.x+Math.cos(a)*r, ty=this.y+Math.sin(a)*r;
+                if (this.environment.getFieldValue(f, tx, ty) <= thr) return { x: tx, y: ty };
+            }
+        }
+        return null;
     }
     
     getInfo() {
