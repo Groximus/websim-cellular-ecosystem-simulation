@@ -122,6 +122,17 @@ export class Cell {
         this.differentiationLevel = 0; // 0 = stem-like, 1 = fully differentiated
         this.cellRole = 'general'; // 'general', 'structural', 'metabolic', 'protective'
         
+        // Type-specific resilience boosts for heterotrophs
+        if (this.type === 'heterotrophic') {
+            this.antioxidants = Math.min(70, this.antioxidants + 15);
+            this.proteasomeActivity = Math.min(1.2, this.proteasomeActivity + 0.15);
+            this.chaperoneProteins = Math.min(100, this.chaperoneProteins + 10);
+            this.adhesionStrength = Math.min(1.0, this.adhesionStrength + 0.1);
+            this.stressResistance = 1.35;
+            // Slightly better membrane maintenance baseline
+            this.membraneIntegrity = Math.min(1.0, this.membraneIntegrity + 0.05);
+        }
+        
         // FUTURE IMPROVEMENT: Stem cell markers and pluripotency factors
         // FUTURE IMPROVEMENT: Transcription factor networks
         // FUTURE IMPROVEMENT: Epigenetic modifications
@@ -646,7 +657,7 @@ export class Cell {
         // FUTURE IMPROVEMENT: Anoikis (detachment-induced apoptosis)
         if (contactCount >= 4) {
             this.contactInhibited = true;
-            this.cyclinsLevel *= 0.9; // Reduce cell cycle progression
+            this.cyclinsLevel *= 0.9; // Reduce cell cycle
         } else {
             this.contactInhibited = false;
         }
@@ -970,7 +981,7 @@ export class Cell {
         const orgAge = this.organism ? (this.organism.cells.reduce((s, c) => s + c.age, 0) / Math.max(1, this.organism.cells.length)) : this.age;
         const ageSlow = 1 - Math.min(0.5, orgAge / 200);
         const damageSlow = 1 - Math.min(0.5, (this.misfoldedProteins * 0.02 + this.dnaDamage * 0.03));
-        const typeSlow = (this.organism && this.organism.type === 'photosynthetic') ? 0.8 : 1.0;
+        const typeSlow = (this.organism && this.organism.type === 'photosynthetic') ? 0.8 : (this.organism && this.organism.type === 'heterotrophic' ? 1.15 : 1.0);
         let reproductionModifier = Math.max(0.2, ageSlow * damageSlow * typeSlow);
         if (this.organism?.type === 'photosynthetic' && this.age > 50 && this.misfoldedProteins > 200 && this.dnaDamage > 10) {
             reproductionModifier *= 0.5; // strong slowdown under specified conditions
@@ -986,7 +997,7 @@ export class Cell {
                 this.cycleProgress += dt * 0.03 * reproductionModifier; // Faster progression
                 
                 // G1 checkpoint: check for sufficient size and nutrients (very lenient)
-                if (this.cycleProgress > 1.0 && this.atp > 40 && this.cyclinsLevel > 0.25) { // Further lowered
+                if (this.cycleProgress > 1.0 && this.atp > 40 && this.cyclinsLevel > (this.organism?.type === 'heterotrophic' ? 0.2 : 0.25)) { // heterotrophs need slightly lower cyclin threshold
                     this.cyclePhase = 'S';
                     this.cycleProgress = 0;
                 }
@@ -1014,12 +1025,12 @@ export class Cell {
                 // G2 checkpoint: check for DNA damage (more lenient)
                 const hasSignificantDamage = this.oxidativeDamage > 40 || this.membraneIntegrity < 0.25; // More tolerant
                 
-                if (this.cycleProgress > 1.0 && !hasSignificantDamage && this.cyclinsLevel > 0.6) { // Lower threshold
+                if (this.cycleProgress > 1.0 && !hasSignificantDamage && this.cyclinsLevel > (this.organism?.type === 'heterotrophic' ? 0.55 : 0.6)) { // heterotrophs slightly more lenient
                     this.cyclePhase = 'M';
                     this.cycleProgress = 0;
                 } else if (hasSignificantDamage) {
                     // Damage triggers apoptosis instead of division
-                    this.apoptoticSignals += 10;
+                    this.apoptoticSignals += this.dnaDamage * 0.1 * dt;
                     this.cyclePhase = 'G1';
                     this.cycleProgress = 0;
                 }
@@ -1274,7 +1285,7 @@ export class Cell {
     // NEW: Check for cellular senescence
     checkSenescence() {
         // Replicative senescence (Hayflick limit)
-        if (this.divisionCount >= this.hayflickLimit || this.telomereLength < 10) {
+        if (this.divisionCount >= this.dayflickLimit || this.telomereLength < 10) {
             this.isSenescent = true;
         }
         

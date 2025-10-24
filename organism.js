@@ -70,6 +70,9 @@ export class Organism {
         // Reference to environment
         this.environment = null;
         
+        // NEW: Combat strength bonus for heterotrophs (stronger mechanical force)
+        this.combatStrength = this.type === 'heterotrophic' ? 1.5 : 1.0;
+        
         this.updatePhysicalProperties();
     }
     
@@ -83,7 +86,7 @@ export class Organism {
             mutationRate: 0.05,
             lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 250),
             maxCells: this.type === 'decomposer' ? 3 : (5 + Math.floor(Math.random() * 8)),
-            cellDivisionThreshold: this.type === 'photosynthetic' ? 85 : (this.type === 'decomposer' ? 58 : 50)
+            cellDivisionThreshold: this.type === 'photosynthetic' ? 85 : (this.type === 'decomposer' ? 58 : (40)) // heterotrophs require less energy to divide
         };
         
         return baseGenome;
@@ -215,7 +218,8 @@ export class Organism {
                 // NEW: Prevent cell overlap with strong repulsion at close distances
                 if (dist < cell1.radius + cell2.radius && dist > 0.01) {
                     // Hard collision - strong repulsive force
-                    const repulsionForce = (cell1.radius + cell2.radius - dist) * 2.0;
+                    let repulsionForce = (cell1.radius + cell2.radius - dist) * 2.0;
+                    repulsionForce *= this.combatStrength; // heterotrophs push harder
                     const fx = (dx / dist) * repulsionForce;
                     const fy = (dy / dist) * repulsionForce;
                     
@@ -234,7 +238,7 @@ export class Organism {
                 
                 // Spring force (Hooke's law)
                 const displacement = dist - idealDist;
-                const springConstant = 0.5 * Math.min(cell1.adhesionStrength, cell2.adhesionStrength);
+                const springConstant = 0.5 * Math.min(cell1.adhesionStrength, cell2.adhesionStrength) * this.combatStrength; // heterotrophs bind/pull stronger
                 const force = springConstant * displacement;
                 
                 // Apply force
@@ -251,9 +255,7 @@ export class Organism {
                 }
                 
                 // Cells separate if adhesion is too weak
-                // FUTURE IMPROVEMENT: Anoikis when cells detach
                 if (cell1.adhesionStrength < 0.3 || cell2.adhesionStrength < 0.3) {
-                    // Weak adhesion - cells drift apart
                     if (dist < idealDist * 3) {
                         const separationForce = 0.5 * dt;
                         cell1.relX -= (dx / dist) * separationForce;
@@ -668,6 +670,45 @@ export class Organism {
                 this.huntingTarget = null;
                 this.huntingCooldown = 10; // Rest after hunt
             }
+        }
+    }
+    
+    // NEW: Heterotrophic attack siphon vs photosynthetic prey
+    attackPrey(prey, dt) {
+        if (!prey || prey.isDead) return;
+        const damagePerCell = 0.015 * this.combatStrength; // membrane damage per tick
+        const stressPerCell = 0.8 * this.combatStrength;
+        const siphonEnergy = 6 * this.combatStrength;
+        
+        // Damage a subset of prey cells (up to 4 random)
+        const targetCount = Math.min(4, prey.cells.length);
+        for (let i = 0; i < targetCount; i++) {
+            const idx = Math.floor(Math.random() * prey.cells.length);
+            const c = prey.cells[idx];
+            c.membraneIntegrity = Math.max(0, c.membraneIntegrity - damagePerCell * dt);
+            c.stressLevel += stressPerCell * dt;
+            c.rosLevel += 0.5 * dt;
+        }
+        
+        // Gain nutrients and bolster useful stats when prey is photosynthetic
+        const typeBonus = prey.type === 'photosynthetic' ? 1.3 : 1.0;
+        this.energy += siphonEnergy * typeBonus * dt;
+        this.energyReserves = Math.min(this.maxEnergyReserves, this.energyReserves + (siphonEnergy * 0.6 * dt));
+        
+        // Bolster resilience stats
+        for (const cell of this.cells) {
+            if (cell.type === 'heterotrophic') {
+                cell.antioxidants = Math.min(80, cell.antioxidants + 1.5 * dt);
+                cell.proteasomeActivity = Math.min(1.3, cell.proteasomeActivity + 0.02 * dt);
+                cell.chaperoneProteins = Math.min(100, cell.chaperoneProteins + 1.0 * dt);
+                cell.stressLevel = Math.max(0, cell.stressLevel - 1.2 * dt);
+                cell.membraneIntegrity = Math.min(1.0, cell.membraneIntegrity + 0.005 * dt);
+            }
+        }
+        
+        // Optional: small waste increase at prey location
+        if (this.environment) {
+            this.environment.modifyFieldValue(this.environment.waste, prey.x, prey.y, 0.05 * dt);
         }
     }
     
@@ -1087,6 +1128,15 @@ export class Organism {
             if (magnitude > 0) {
                 this.vx += (targetX / magnitude) * chemotaxisStrength * dt;
                 this.vy += (targetY / magnitude) * chemotaxisStrength * dt;
+            }
+        }
+        
+        // NEW: Pre-kill attack siphon against photosynthetic prey when in striking range
+        if (this.type === 'heterotrophic' && this.huntingTarget && !this.huntingTarget.isDead) {
+            const dist = Math.hypot(this.huntingTarget.x - this.x, this.huntingTarget.y - this.y);
+            const strikeRange = this.radius + this.huntingTarget.radius * 1.2;
+            if (dist < strikeRange && dist > (this.radius + this.huntingTarget.radius) * 0.6) {
+                this.attackPrey(this.huntingTarget, dt);
             }
         }
         
