@@ -1016,7 +1016,7 @@ export class Organism {
         
         // Heterotrophs hunt smaller organisms
         if (this.type === 'heterotrophic' && this.huntingCooldown === 0) {
-            if (!this.huntingTarget || this.duntingTarget.isDead) {
+            if (!this.huntingTarget || this.huntingTarget.isDead) {
                 // Find prey with extended search radius for heterotrophs (red cells)
                 const searchRadius = 350; // increased search range
                 const nearby = this.environment.getNearbyOrganisms(this.x, this.y, searchRadius);
