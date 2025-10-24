@@ -84,7 +84,7 @@ export class Organism {
         // IMPROVEMENT: Genetic traits that can be inherited and mutated
         const baseGenome = {
             metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.5 : 1.1), // lower cost for heterotrophs
-            reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 320 : 220), // easier to reproduce
+            reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 320 : 340), // increased for heterotrophs (nerf)
             maxSpeed: this.type === 'decomposer' ? 25 : (55 + Math.random() * 12), // quicker heterotrophs
             nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 0.95 : 0.75), // better uptake/use
             mutationRate: 0.05,
@@ -952,7 +952,7 @@ export class Organism {
     
     checkReproduction() {
         // Heterotrophics require more cells to divide into a new organism
-        if (this.type === 'heterotrophic' && this.cells.length < 6) return;
+        if (this.type === 'heterotrophic' && this.cells.length < 15) return;
         if (this.energy > this.reproductionThreshold) {
             this.reproduce();
         }
