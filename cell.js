@@ -197,8 +197,8 @@ export class Cell {
         
         // Decomposer cells slowly release small amounts of toxins into the environment
         if (environment && this.type === 'decomposer') {
-            // gentle, continuous emission per cell
-            environment.modifyFieldValue(environment.toxins, worldX, worldY, 0.02 * dt);
+            // gentle, continuous emission per cell (slightly reduced to be "small amounts")
+            environment.modifyFieldValue(environment.toxins, worldX, worldY, 0.015 * dt);
         }
         
         // NEW: Cell-cell interactions

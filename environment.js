@@ -539,13 +539,13 @@ export class Environment {
         const toxinLevel = this.getFieldValue(this.toxins, organism.x, organism.y);
         const wasteLevel = this.getFieldValue(this.waste, organism.x, organism.y);
         // Per-type toxicity sensitivity: decomposers are highly resistant, photosynthetic are highly sensitive
-        let toxinFactor = 1.5;
+        let toxinFactor = 1.0;
         if (organism.type === 'decomposer') {
-            toxinFactor = 0.3; // super slow effect on decomposers
+            toxinFactor = 0.2; // increased resistance
         } else if (organism.type === 'photosynthetic') {
-            toxinFactor = 2.5; // higher effect on photosynthetic
+            toxinFactor = 3.0; // most vulnerable
         } else if (organism.type === 'heterotrophic') {
-            toxinFactor = 1.2; // slightly less than base
+            toxinFactor = 1.0; // baseline
         }
         if (toxinLevel > 0.1) {
             for (const cell of organism.cells) {
