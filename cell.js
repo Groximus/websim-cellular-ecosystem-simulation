@@ -312,6 +312,10 @@ export class Cell {
         
         // Stress naturally decays slower
         this.stressLevel *= Math.pow(0.995, dt);
+        // NEW: Stress drives genomic/protein damage production
+        this.dnaDamage += this.stressLevel * 0.02 * dt;
+        this.mutationAccumulation += this.stressLevel * 0.005 * dt;
+        this.misfoldedProteins += this.stressLevel * 0.03 * dt;
         
         // Heat Shock Protein (HSP) response
         if (this.stressLevel > 10 && this.atp > 10) {
@@ -689,11 +693,12 @@ export class Cell {
             // V = (RT/F) * ln([ion]out/[ion]in)
             // Simplified: more negative with good gradients
             const gradientQuality = (140 - this.intracellularNa) / 140;
-            this.membranePotential = -70 * gradientQuality;
+            this.membranePotential = -64 * gradientQuality;
             // Strong depolarization from damage/misfolding/stress/oxidative damage
-            const depolFromDamage = ((this.misfoldedProteins + this.dnaDamage) * 0.1
-                                    + this.stressLevel * 0.025
-                                    + this.oxidativeDamage * 0.015) * dt; // halved impact
+            const depolFromDamage = (this.misfoldedProteins * 0.03
+                                    + this.dnaDamage * 0.5
+                                    + this.stressLevel * 0.06
+                                    + this.oxidativeDamage * 0.02) * dt;
             this.membranePotential += depolFromDamage;
         }
         
