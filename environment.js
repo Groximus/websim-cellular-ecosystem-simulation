@@ -70,7 +70,8 @@ export class Environment {
     initializeChemicals() {
         // Initialize with base concentrations
         this.fillField(this.nutrients, 5 + Math.random() * 5);
-        this.fillField(this.oxygen, 0.2);
+        // Make environment richer in oxygen by default
+        this.fillField(this.oxygen, 1.0);
         this.fillField(this.co2, 1.2);
         this.fillField(this.waste, 0);
         this.fillField(this.pH, 7.3);
@@ -449,9 +450,10 @@ export class Environment {
         
         // Oxygen from photosynthesis is handled by photosynthetic organisms
         // Also slow atmospheric diffusion
+        // Keep ambient oxygen higher to reflect richer environment baseline
         for (let i = 0; i < this.oxygen.data.length; i++) {
-            const baseline = 0.2;
-            this.oxygen.data[i] += (baseline - this.oxygen.data[i]) * replenishRate * 0.5;
+            const baseline = 1.0;
+            this.oxygen.data[i] += (baseline - this.oxygen.data[i]) * replenishRate * 0.6;
         }
     }
     

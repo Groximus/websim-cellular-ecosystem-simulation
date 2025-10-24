@@ -831,16 +831,43 @@ export class Cell {
         if (this.rosLevel > 5) {
             this.membraneIntegrity -= this.rosLevel * 0.0002 * dt;
         }
-        
-        // Repair with ATP
-        if (this.atp > 10 && this.membraneIntegrity < 1.0) {
-            const repair = 0.01 * dt;
-            this.membraneIntegrity += repair;
-            this.atp -= repair * 5;
+
+        // Enhanced repair: depends on ATP, antioxidants, heat shock proteins and local ECM
+        // Base repair rate
+        let repairRate = 0.01; // per second base
+
+        // Antioxidants help repair machinery availability
+        repairRate += Math.min(0.02, this.antioxidants * 0.0004);
+
+        // Heat shock proteins (chaperones) accelerate membrane repair machinery
+        repairRate += Math.min(0.03, (this.heatShockProteins - 20) * 0.0006);
+
+        // ECM presence stabilizes membrane and assists repair
+        repairRate += Math.min(0.02, this.ecmAround * 0.0006);
+
+        // If cell is part of an organism with reserves, organism can contribute a small repair boost
+        if (this.organism && this.organism.energyReserves > 10) {
+            repairRate += Math.min(0.02, this.organism.energyReserves * 0.0002);
         }
-        
+
+        // Repair consumes ATP — scaled to repair intensity
+        if (this.atp > 5 && this.membraneIntegrity < 1.0) {
+            const repair = repairRate * dt;
+            // consume ATP proportional to repair
+            const atpCost = repair * 6;
+            // Ensure we don't spend more ATP than available
+            const actualRepair = this.atp > atpCost ? repair : (this.atp / 6);
+            this.membraneIntegrity += actualRepair;
+            this.atp -= actualRepair * 6;
+        }
+
+        // Passive slow self-repair even with very low ATP (maintenance)
+        if (this.atp <= 5 && this.membraneIntegrity < 1.0) {
+            this.membraneIntegrity += 0.002 * dt;
+        }
+
         this.membraneIntegrity = Math.max(0, Math.min(1, this.membraneIntegrity));
-        
+
         // IMPROVEMENT: Membrane rupture causes rapid ATP loss
         if (this.membraneIntegrity < 0.2) {
             this.atp -= 10 * dt; // Rapid ATP leakage through damaged membrane
