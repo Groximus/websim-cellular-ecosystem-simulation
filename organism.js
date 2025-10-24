@@ -571,17 +571,14 @@ export class Organism {
         // Consume environmental toxins instead of nutrients (detoxifying feeders)
         const toxins = this.environment.getFieldValue(this.environment.toxins, this.x, this.y);
         if (toxins > 0.05) {
-            const detoxRate = 1.2 * dt * this.cells.length * tempFactor; // uptake capacity
+            const detoxRate = 2.0 * dt * this.cells.length * tempFactor; // increased toxin uptake
             const taken = Math.min(toxins, detoxRate);
-            // Remove toxins from environment
-            this.environment.modifyFieldValue(this.environment.toxins, this.x, this.y, -taken);
-            // Gain energy from processing toxins (low efficiency)
-            this.energy += taken * 1.0;
-            // Heal hunger of decomposer cells from toxin processing
+            this.environment.modifyFieldValue(this.environment.toxins, this.x, this.y, -taken); // remove toxic waste
+            this.energy += taken * 1.1;
+            this.environment.modifyFieldValue(this.environment.waste, this.x, this.y, -taken * 0.2); // slight waste cleanup
             const hungerHeal = taken * 0.03 / Math.max(1, this.cells.length);
             for (const cell of this.cells) {
                 cell.hunger = Math.max(0, cell.hunger - hungerHeal);
-                // slight stress relief from successful detox
                 cell.stressLevel = Math.max(0, cell.stressLevel - 0.5 * dt);
             }
         }
@@ -1131,12 +1128,10 @@ export class Organism {
         if (this.type === 'decomposer') {
             const localTox = this.environment.getFieldValue(this.environment.toxins, this.x, this.y);
             const toxGrad = this.sampleToxinGradient();
-            // Move along the toxin gradient (toward higher toxins)
-            targetX += toxGrad.x * 150;
-            targetY += toxGrad.y * 150;
+            const bias = localTox < 0.4 ? (1 + (0.4 - localTox) * 3) : 1; // stronger pull when toxins are low
+            targetX += toxGrad.x * 180 * bias;
+            targetY += toxGrad.y * 180 * bias;
             hasTarget = true;
-
-            // If toxin level is low locally, bias toward waste gradient as well
             if (localTox < 0.2) {
                 const wasteGrad = this.sampleWasteGradient();
                 targetX += wasteGrad.x * 100;
