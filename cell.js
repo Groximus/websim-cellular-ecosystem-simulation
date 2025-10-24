@@ -310,8 +310,8 @@ export class Cell {
             }
         }
         
-        // Stress naturally decays if conditions improve
-        this.stressLevel *= Math.pow(0.95, dt);
+        // Stress naturally decays slower
+        this.stressLevel *= Math.pow(0.985, dt);
         
         // Heat Shock Protein (HSP) response
         if (this.stressLevel > 10 && this.atp > 10) {
@@ -690,6 +690,8 @@ export class Cell {
             // Simplified: more negative with good gradients
             const gradientQuality = (140 - this.intracellularNa) / 140;
             this.membranePotential = -70 * gradientQuality;
+            // Depolarization from damage/misfolding (raises mV toward 0 as it worsens)
+            this.membranePotential += ((this.misfoldedProteins * 0.01) + (this.dnaDamage * 0.02)) * dt;
         }
         
         // Clamp values
@@ -897,6 +899,17 @@ export class Cell {
 
         this.membraneIntegrity = Math.max(0, Math.min(1, this.membraneIntegrity));
 
+        // Immediate death if membrane integrity hits 0%
+        if (this.membraneIntegrity <= 0) {
+            this.isDead = true;
+            this.isApoptotic = false;
+            this.atp = 0;
+            if (this.organism && typeof this.organism.applyCellDeathHealing === 'function') {
+                this.organism.applyCellDeathHealing(this);
+            }
+            return;
+        }
+
         // IMPROVEMENT: Membrane rupture causes rapid ATP loss
         if (this.membraneIntegrity < 0.2) {
             this.atp -= 10 * dt; // Rapid ATP leakage through damaged membrane
@@ -1031,6 +1044,10 @@ export class Cell {
         this.proteasomeActivity = Math.max(0.3, 1.0 - (100 - this.telomereLength) * 0.005);
         
         this.telomereLength = Math.max(0, this.telomereLength);
+
+        // Age-driven MV rise: older cells depolarize progressively
+        const ageMV = Math.min(1, this.age / 100);
+        this.membranePotential += 3 * ageMV * dt;
 
         // NEW: Age-driven health decline
         const ageFactor = Math.min(1, this.age / 100); // scales up with age; 100s is old
