@@ -867,6 +867,11 @@ export class Organism {
         if (this.cells.length >= this.genome.maxCells) return;
         if (this.energy < this.genome.cellDivisionThreshold) return;
         if (this.timeSinceLastDivision < this.cellDivisionCooldown) return;
+        // Heterotrophics must have enough energy to cover division cost and still keep >=200 energy afterward
+        const heteroDivisionCost = 200;
+        if (this.type === 'heterotrophic') {
+            if (this.energy < heteroDivisionCost + 200) return;
+        }
         
         // Find a cell ready for division (more lenient conditions)
         let dividingCell = null;
@@ -895,8 +900,10 @@ export class Organism {
             this.environment.logEvent('multicellular', `${this.type} forming multicellular organism`);
         }
         
-        // Cell division costs energy (reduced cost)
-        const divisionCost = 25;
+        // Cell division costs energy (heterotrophics: 200, others: 25)
+        const divisionCost = this.type === 'heterotrophic' ? heteroDivisionCost : 25;
+        // Final guard to ensure post-spend energy >= 200 for heterotrophics
+        if (this.type === 'heterotrophic' && (this.energy - divisionCost) < 200) return;
         this.energy -= divisionCost;
         
         // Create new cell adjacent to dividing cell
@@ -985,14 +992,17 @@ export class Organism {
         if (this.type === 'heterotrophic' && this.cells.length < 8) return; // lowered requirement
         // Make heterotrophs need slightly less energy to reproduce
         const energyThreshold = this.type === 'heterotrophic' ? this.reproductionThreshold * 0.85 : this.reproductionThreshold;
-        if (this.energy > energyThreshold) {
+        // Additionally, heterotrophics must retain >=200 energy after reproduction cost
+        const canAffordPostReserve = this.type !== 'heterotrophic' ? true : (this.energy - this.reproductionCost) >= 200;
+        if (this.energy > energyThreshold && canAffordPostReserve) {
             this.reproduce();
         }
     }
     
     reproduce() {
         // Binary fission with genetic inheritance and mutation
-        
+        // Safety check: heterotrophics must retain >=200 energy after spending reproductionCost
+        if (this.type === 'heterotrophic' && (this.energy - this.reproductionCost) < 200) return;
         this.energy -= this.reproductionCost;
         
         // Create offspring with mutated genome
