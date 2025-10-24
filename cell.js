@@ -117,6 +117,9 @@ export class Cell {
         this.stressLevel = 0; // Accumulated cellular stress
         this.heatShockProteins = 20; // Protective proteins (HSPs)
         this.stressResistance = 1.0; // Multiplier for stress tolerance
+        // NEW: Sensitivity multipliers (heterotrophs take half damage from age/misfold/DNA damage)
+        this.damageSensitivity = this.type === 'heterotrophic' ? 0.5 : 1.0;
+        this.ageSensitivity = this.type === 'heterotrophic' ? 0.5 : 1.0;
         
         // NEW: Cell differentiation state
         this.differentiationLevel = 0; // 0 = stem-like, 1 = fully differentiated
@@ -128,7 +131,7 @@ export class Cell {
             this.proteasomeActivity = Math.min(1.2, this.proteasomeActivity + 0.15);
             this.chaperoneProteins = Math.min(100, this.chaperoneProteins + 10);
             this.adhesionStrength = Math.min(1.0, this.adhesionStrength + 0.1);
-            this.stressResistance = 1.35;
+            this.stressResistance = 1.5;
             // Slightly better membrane maintenance baseline
             this.membraneIntegrity = Math.min(1.0, this.membraneIntegrity + 0.05);
         }
@@ -387,7 +390,6 @@ export class Cell {
                 this.ecmProduction += productionRate;
                 this.atp -= productionRate * 2;
                 this.glucose -= productionRate * 0.1;
-                
                 // Share ECM with nearby cells
                 this.ecmAround += productionRate * 2;
             }
@@ -397,9 +399,9 @@ export class Cell {
         this.ecmAround *= Math.pow(0.98, dt);
         
         // NEW: Strong ECM reduction from age, misfolding, and DNA damage
-        const agePenalty = Math.min(0.5, this.age / 100) * 2.0 * dt;
-        const misfoldPenalty = Math.min(3.0, this.misfoldedProteins * 0.02) * dt;
-        const dnaPenalty = Math.min(2.0, this.dnaDamage * 0.05) * dt;
+        const agePenalty = Math.min(0.5, this.age / 100) * 2.0 * this.ageSensitivity * dt;
+        const misfoldPenalty = Math.min(3.0, this.misfoldedProteins * 0.02) * this.damageSensitivity * dt;
+        const dnaPenalty = Math.min(2.0, this.dnaDamage * 0.05) * this.damageSensitivity * dt;
         this.ecmAround = Math.max(0, this.ecmAround - (agePenalty + misfoldPenalty + dnaPenalty));
         this.ecmProduction = Math.max(0, this.ecmProduction - (0.5 * agePenalty + 0.3 * misfoldPenalty + 0.3 * dnaPenalty));
         
@@ -698,7 +700,6 @@ export class Cell {
             // Na+/K+ ATPase: 3 Na+ out, 2 K+ in, 1 ATP consumed
             const pumpRate = 5 * dt * this.membraneIntegrity;
             this.atp -= pumpRate * 0.1; // ATP cost
-            
             // Restore gradients
             if (this.intracellularNa > 12) {
                 this.intracellularNa -= pumpRate * 0.3;
@@ -706,20 +707,16 @@ export class Cell {
             if (this.intracellularK < 140) {
                 this.intracellularK += pumpRate * 0.2;
             }
-            
             // Calculate membrane potential using simplified Nernst equation
-            // V = (RT/F) * ln([ion]out/[ion]in)
-            // Simplified: more negative with good gradients
             const gradientQuality = (140 - this.intracellularNa) / 140;
             this.membranePotential = -64 * gradientQuality;
             // Strong depolarization from damage/misfolding/stress/oxidative damage
-            const depolFromDamage = (this.misfoldedProteins * 0.03
-                                    + this.dnaDamage * 0.5
+            const depolFromDamage = ((this.misfoldedProteins * 0.03 * this.damageSensitivity)
+                                    + (this.dnaDamage * 0.5 * this.damageSensitivity)
                                     + this.stressLevel * 0.06
                                     + this.oxidativeDamage * 0.02) * dt;
             this.membranePotential += depolFromDamage;
         }
-        
         // Clamp values
         this.intracellularNa = Math.max(10, Math.min(145, this.intracellularNa));
         this.intracellularK = Math.max(5, Math.min(145, this.intracellularK));
@@ -878,38 +875,29 @@ export class Cell {
     updateMembrane(dt) {
         // Membrane degrades slowly (lipid peroxidation, etc.)
         this.membraneIntegrity -= 0.001 * dt;
-        
         // Faster degradation at low ATP
         if (this.atp < 10) {
             this.membraneIntegrity -= 0.005 * dt;
         }
-        
         // NEW: ROS accelerates membrane damage (lipid peroxidation)
         if (this.rosLevel > 5) {
             this.membraneIntegrity -= this.rosLevel * 0.0002 * dt;
         }
-
-        // Misfolded proteins and DNA damage further compromise membrane
-        this.membraneIntegrity -= (this.misfoldedProteins * 0.0003 + this.dnaDamage * 0.0002) * dt;
-
+        // Misfolded proteins and DNA damage further compromise membrane (heterotrophs take half)
+        this.membraneIntegrity -= (this.misfoldedProteins * 0.0003 + this.dnaDamage * 0.0002) * this.damageSensitivity * dt;
         // Enhanced repair: depends on ATP, antioxidants, heat shock proteins and local ECM
         // Base repair rate
         let repairRate = 0.01; // per second base
-
         // Antioxidants help repair machinery availability
         repairRate += Math.min(0.02, this.antioxidants * 0.0004);
-
         // Heat shock proteins (chaperones) accelerate membrane repair machinery
         repairRate += Math.min(0.03, (this.heatShockProteins - 20) * 0.0006);
-
         // ECM presence stabilizes membrane and assists repair
         repairRate += Math.min(0.02, this.ecmAround * 0.0006);
-
         // If cell is part of an organism with reserves, organism can contribute a small repair boost
         if (this.organism && this.organism.energyReserves > 10) {
             repairRate += Math.min(0.02, this.organism.energyReserves * 0.0002);
         }
-
         // Repair consumes ATP — scaled to repair intensity
         if (this.atp > 5 && this.membraneIntegrity < 1.0) {
             const repair = repairRate * dt;
@@ -920,14 +908,11 @@ export class Cell {
             this.membraneIntegrity += actualRepair;
             this.atp -= actualRepair * 6;
         }
-
         // Passive slow self-repair even with very low ATP (maintenance)
         if (this.atp <= 5 && this.membraneIntegrity < 1.0) {
             this.membraneIntegrity += 0.002 * dt;
         }
-
         this.membraneIntegrity = Math.max(0, Math.min(1, this.membraneIntegrity));
-
         // Immediate death if membrane integrity hits 0%
         if (this.membraneIntegrity <= 0) {
             this.isDead = true;
@@ -939,7 +924,6 @@ export class Cell {
             }
             return;
         }
-
         // IMPROVEMENT: Membrane rupture causes rapid ATP loss
         if (this.membraneIntegrity < 0.2) {
             this.atp -= 10 * dt; // Rapid ATP leakage through damaged membrane
@@ -1065,94 +1049,74 @@ export class Cell {
     updateCellularAging(dt) {
         // Telomeres naturally shorten over time
         this.telomereLength -= 0.01 * dt;
-        
         // Oxidative stress accelerates telomere shortening
         if (this.rosLevel > 10) {
             this.telomereLength -= this.rosLevel * 0.002 * dt;
         }
-        
         // Short telomeres reduce DNA repair capacity
         if (this.telomereLength < 50) {
             this.dnaRepairCapacity = this.telomereLength / 50;
         }
-        
         // Mitochondrial dysfunction increases with age
         const ageingRate = (100 - this.telomereLength) * 0.0005 * dt;
         this.damagedOrganelles += ageingRate;
-        
         // Protein homeostasis declines with age
         this.proteasomeActivity = Math.max(0.3, 1.0 - (100 - this.telomereLength) * 0.005);
-        
         this.telomereLength = Math.max(0, this.telomereLength);
-
         // Age-driven MV rise: older cells depolarize progressively (slightly stronger)
         const ageMV = Math.min(1, this.age / 100);
-        this.membranePotential += 2 * ageMV * dt; // reduced from 3
-
+        this.membranePotential += (2 * ageMV * this.ageSensitivity) * dt; // further reduced for heterotrophs
         // NEW: Age-driven health decline (membrane drops slightly faster)
         const ageFactor = Math.min(1, this.age / 100); // scales up with age; 100s is old
-        this.membraneIntegrity -= 0.03 * ageFactor * dt;
-        this.metabolicEfficiency = Math.max(0.4, this.metabolicEfficiency - 0.01 * ageFactor * dt);
-        this.stressLevel += 1.5 * ageFactor * dt;
-        this.rosLevel += 0.4 * ageFactor * dt;
-        this.proteasomeActivity = Math.max(0.25, this.proteasomeActivity - 0.01 * ageFactor * dt);
-
+        this.membraneIntegrity -= (0.03 * ageFactor * this.ageSensitivity) * dt;
+        this.metabolicEfficiency = Math.max(0.4, this.metabolicEfficiency - (0.01 * ageFactor * this.ageSensitivity) * dt);
+        this.stressLevel += (1.5 * ageFactor * this.ageSensitivity) * dt;
+        this.rosLevel += (0.4 * ageFactor * this.ageSensitivity) * dt;
+        this.proteasomeActivity = Math.max(0.25, this.proteasomeActivity - (0.01 * ageFactor * this.ageSensitivity) * dt);
         // NEW: Accelerated decline after 100s — critical survival stats decay fast
         if (this.age >= 100) {
             const accel = Math.min(2, 0.5 + (this.age - 100) * 0.02), k = accel * dt;
-            this.atp -= 8*k; this.membraneIntegrity -= 0.05*k; this.metabolicEfficiency = Math.max(0.3, this.metabolicEfficiency - 0.03*k);
-            this.antioxidants = Math.max(0, this.antioxidants - 2*k); this.heatShockProteins = Math.max(0, this.heatShockProteins - 2.5*k); this.chaperoneProteins = Math.max(0, this.chaperoneProteins - 2.0*k);
-            this.proteasomeActivity = Math.max(0.2, this.proteasomeActivity - 0.02*k); this.adhesionStrength = Math.max(0, this.adhesionStrength - 0.02*k); this.ecmAround = Math.max(0, this.ecmAround - 0.5*k);
-            this.membranePotential = Math.min(0, this.membranePotential + 4*k); // reduced from 10*k
-            this.dnaDamage += 2.5*k; this.misfoldedProteins += 3.0*k; this.damagedOrganelles += 1.5*k; this.apoptoticSignals += 5.0*k;
+            const ks = k * this.ageSensitivity;
+            this.atp -= 8*ks; this.membraneIntegrity -= 0.05*ks; this.metabolicEfficiency = Math.max(0.3, this.metabolicEfficiency - 0.03*ks);
+            this.antioxidants = Math.max(0, this.antioxidants - 2*ks); this.heatShockProteins = Math.max(0, this.heatShockProteins - 2.5*ks); this.chaperoneProteins = Math.max(0, this.chaperoneProteins - 2.0*ks);
+            this.proteasomeActivity = Math.max(0.2, this.proteasomeActivity - 0.02*ks); this.adhesionStrength = Math.max(0, this.adhesionStrength - 0.02*ks); this.ecmAround = Math.max(0, this.ecmAround - 0.5*ks);
+            this.membranePotential = Math.min(0, this.membranePotential + 4*ks); // further reduced for heterotrophs
+            this.dnaDamage += 2.5*ks; this.misfoldedProteins += 3.0*ks; this.damagedOrganelles += 1.5*ks; this.apoptoticSignals += 5.0*ks;
         }
     }
     
     // NEW: DNA damage accumulation and repair
     updateDNAIntegrity(dt) {
         // Sources of DNA damage
-        // 1. ROS (reactive oxygen species)
         this.dnaDamage += this.rosLevel * 0.01 * dt;
-        
-        // 2. Background radiation and spontaneous mutations
         this.dnaDamage += 0.05 * dt;
-        
-        // 3. Replication errors during S phase
         if (this.cyclePhase === 'S') {
             this.dnaDamage += 0.5 * dt;
         }
-        
         // DNA repair (costs ATP)
         if (this.atp > 20 && this.dnaDamage > 1) {
             const repairRate = 2.0 * this.dnaRepairCapacity * dt;
             const repairAmount = Math.min(this.dnaDamage, repairRate);
-            
             this.dnaDamage -= repairAmount;
             this.atp -= repairAmount * 0.5; // ATP cost
-            
-            // Imperfect repair - some damage becomes permanent
             if (Math.random() < 0.05) {
                 this.mutationAccumulation += repairAmount * 0.1;
             }
         }
-        
         // Accumulated mutations reduce cellular function
         if (this.mutationAccumulation > 10) {
             this.metabolicEfficiency = Math.max(0.5, 1.0 - this.mutationAccumulation * 0.01);
-            this.membraneIntegrity -= this.mutationAccumulation * 0.0001 * dt;
+            this.membraneIntegrity -= this.mutationAccumulation * 0.0001 * this.damageSensitivity * dt;
         }
-        
         // High DNA damage triggers cell cycle arrest or apoptosis
         if (this.dnaDamage > 30) {
             this.cyclinsLevel *= 0.9; // Slow cell cycle
-            this.apoptoticSignals += this.dnaDamage * 0.1 * dt;
+            this.apoptoticSignals += this.dnaDamage * 0.1 * this.damageSensitivity * dt;
         }
-        
         // Catastrophic DNA damage
         if (this.dnaDamage > 100 || this.mutationAccumulation > 50) {
-            this.apoptoticSignals += 20;
+            this.apoptoticSignals += 20 * this.damageSensitivity;
         }
-        
         // Clamp values
         this.dnaDamage = Math.max(0, this.dnaDamage);
         this.mutationAccumulation = Math.max(0, this.mutationAccumulation);
@@ -1160,59 +1124,37 @@ export class Cell {
     
     // NEW: Protein misfolding and quality control
     updateProteinQuality(dt) {
-        // Protein misfolding increases with:
-        // 1. Oxidative stress
+        // Protein misfolding increases with ROS, heat stress, age-related decline
         this.misfoldedProteins += this.rosLevel * 0.02 * dt;
-        
-        // 2. Heat stress
         if (this.stressLevel > 30) {
             this.misfoldedProteins += this.stressLevel * 0.01 * dt;
         }
-        
-        // 3. Age-related decline
         this.misfoldedProteins += (100 - this.telomereLength) * 0.01 * dt;
-        
-        // Chaperone proteins help refold proteins (costs ATP)
-        if (this.atp > 15 && this.chaperoneProteins > 10 && this.misfoldedProteins > 5) {
-            const refoldRate = this.chaperoneProteins * 0.05 * dt;
-            const refolded = Math.min(this.misfoldedProteins * 0.5, refoldRate);
-            
-            this.misfoldedProteins -= refolded;
-            this.atp -= refolded * 0.2;
-            this.chaperoneProteins -= refolded * 0.1; // Chaperones consumed
-        }
-        
+        // Chaperone and proteasome handling...
         // Proteasome degrades misfolded proteins (costs ATP)
         if (this.atp > 10 && this.misfoldedProteins > 2) {
             const degradationRate = this.proteasomeActivity * 1.0 * dt;
             const degraded = Math.min(this.misfoldedProteins, degradationRate);
-            
             this.misfoldedProteins -= degraded;
             this.atp -= degraded * 0.3;
         }
-        
         // HSPs are induced by stress (become chaperones)
         if (this.heatShockProteins > 30) {
             this.chaperoneProteins += (this.heatShockProteins - 30) * 0.02 * dt;
         }
-        
         // Chaperones naturally degrade
         this.chaperoneProteins *= Math.pow(0.98, dt);
-        
         // Protein aggregates reduce cellular function
         if (this.misfoldedProteins > 20) {
             this.metabolicEfficiency *= 0.99;
-            this.membraneIntegrity -= this.misfoldedProteins * 0.0002 * dt;
-            
+            this.membraneIntegrity -= this.misfoldedProteins * 0.0002 * this.damageSensitivity * dt;
             // Aggregates trigger autophagy
             this.autophagyLevel += this.misfoldedProteins * 0.01 * dt;
         }
-        
         // Severe aggregation is toxic
         if (this.misfoldedProteins > 100) {
-            this.apoptoticSignals += (this.misfoldedProteins - 100) * 0.1 * dt;
+            this.apoptoticSignals += (this.misfoldedProteins - 100) * 0.1 * this.damageSensitivity * dt;
         }
-        
         // Clamp values
         this.misfoldedProteins = Math.max(0, this.misfoldedProteins);
         this.chaperoneProteins = Math.max(0, Math.min(100, this.chaperoneProteins));
@@ -1225,57 +1167,43 @@ export class Cell {
         if (this.atp < 40) {
             this.autophagyLevel += (40 - this.atp) * 0.02 * dt;
         }
-        
         // 2. Damaged organelles
         if (this.damagedOrganelles > 5) {
             this.autophagyLevel += this.damagedOrganelles * 0.05 * dt;
         }
-        
         // 3. Protein aggregates
         if (this.misfoldedProteins > 30) {
             this.autophagyLevel += (this.misfoldedProteins - 30) * 0.03 * dt;
         }
-        
         // Perform autophagy (costs ATP initially but recycles materials)
         if (this.autophagyLevel > 10 && this.atp > 5) {
             const autophagyRate = 1.5 * dt;
-            
             // Create autophagosomes
             this.autophagosomes += autophagyRate;
             this.atp -= autophagyRate * 0.3;
-            
             // Degrade damaged components
             if (this.autophagosomes > 5) {
                 const recycleRate = this.autophagosomes * 0.2 * dt;
-                
-                // Recycle damaged organelles
                 const organellesRecycled = Math.min(this.damagedOrganelles, recycleRate);
                 this.damagedOrganelles -= organellesRecycled;
-                
-                // Recycle misfolded proteins
                 const proteinsRecycled = Math.min(this.misfoldedProteins, recycleRate * 2);
                 this.misfoldedProteins -= proteinsRecycled;
-                
                 // Get energy back (60% efficiency)
                 this.atp += (organellesRecycled + proteinsRecycled * 0.5) * 0.6;
                 this.glucose += (organellesRecycled + proteinsRecycled * 0.5) * 0.1;
-                
                 // Consume autophagosomes
                 this.autophagosomes -= recycleRate;
             }
         }
-        
         // Autophagy level decays when conditions improve
         if (this.atp > 60 && this.damagedOrganelles < 5) {
             this.autophagyLevel *= Math.pow(0.95, dt);
         }
-        
         // Damaged organelles accumulate without autophagy
         if (this.autophagyLevel < 5 && this.damagedOrganelles > 10) {
             // Accumulating damage reduces ATP production
             this.metabolicEfficiency = Math.max(0.4, 1.0 - this.damagedOrganelles * 0.02);
         }
-        
         // Clamp values
         this.autophagyLevel = Math.max(0, this.autophagyLevel);
         this.autophagosomes = Math.max(0, this.autophagosomes);
@@ -1288,24 +1216,19 @@ export class Cell {
         if (this.divisionCount >= this.dayflickLimit || this.telomereLength < 10) {
             this.isSenescent = true;
         }
-        
         // Stress-induced premature senescence
         if (this.dnaDamage > 50 || this.oxidativeDamage > 60) {
             this.isSenescent = true;
         }
-        
         // Senescent cells stop dividing but remain metabolically active
         if (this.isSenescent) {
             this.readyForDivision = false;
             this.cyclinsLevel = 0;
             this.cyclePhase = 'G1';
-            
             // Senescent cells secrete inflammatory signals (SASP)
-            this.signalingMolecules += 0.5; // Senescence-Associated Secretory Phenotype
-            
+            this.signalingMolecules += 0.5;
             // Eventually trigger apoptosis
             this.apoptoticSignals += 0.1;
-            
             // NEW: allow graceful old-age apoptosis without harming organism
             if (!this.isApoptotic && (this.telomereLength < 8 || this.divisionCount >= this.hayflickLimit) && this.age > 90) {
                 if (Math.random() < 0.004) { // low chance per tick
@@ -1323,12 +1246,10 @@ export class Cell {
         // 2. Severe membrane damage
         // 3. Accumulated apoptotic signals
         // 4. Low ATP for extended period (cellular stress)
-        
         if (this.oxidativeDamage > 50 || 
             this.membraneIntegrity < 0.15 || 
             this.apoptoticSignals > 100) {
             this.isApoptotic = true;
-            
             // Only log apoptosis for cells in large multicellular organisms (significant event)
             if (this.organism && this.organism.environment && this.organism.cells.length >= 8) {
                 const reason = this.oxidativeDamage > 50 ? 'oxidative damage' :
@@ -1346,11 +1267,9 @@ export class Cell {
         // - Cell shrinkage
         // - Membrane blebbing
         // - Controlled release of contents
-        
         this.radius *= Math.pow(0.95, dt);
         this.atp -= 10 * dt;
         this.membraneIntegrity -= 0.1 * dt;
-        
         // NEW: Create apoptosis particle effects
         if (this.organism && this.organism.environment && this.organism.environment.renderer) {
             if (Math.random() < 0.1 && this.membraneIntegrity > 0.1) {
@@ -1358,7 +1277,6 @@ export class Cell {
                 const worldY = this.organism.y + this.relY;
                 const angle = Math.random() * Math.PI * 2;
                 const speed = 10 + Math.random() * 15;
-                
                 this.organism.environment.renderer.addParticle(
                     worldX, worldY,
                     'apoptosis',
@@ -1373,7 +1291,6 @@ export class Cell {
                 );
             }
         }
-        
         // Cell is marked for removal when small enough
         if (this.radius < 2 || this.membraneIntegrity < 0.05) {
             // Mark as dead but keep the cell object for scavengers

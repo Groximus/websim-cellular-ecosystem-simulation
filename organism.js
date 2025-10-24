@@ -71,7 +71,7 @@ export class Organism {
         this.environment = null;
         
         // NEW: Combat strength bonus for heterotrophs (stronger mechanical force)
-        this.combatStrength = this.type === 'heterotrophic' ? 1.5 : 1.0;
+        this.combatStrength = this.type === 'heterotrophic' ? 2.0 : 1.0;
         
         this.updatePhysicalProperties();
     }
@@ -86,7 +86,7 @@ export class Organism {
             mutationRate: 0.05,
             lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 250),
             maxCells: this.type === 'decomposer' ? 3 : (5 + Math.floor(Math.random() * 8)),
-            cellDivisionThreshold: this.type === 'photosynthetic' ? 85 : (this.type === 'decomposer' ? 58 : (40)) // heterotrophs require less energy to divide
+            cellDivisionThreshold: this.type === 'photosynthetic' ? 85 : (this.type === 'decomposer' ? 58 : (32)) // heterotrophs require even less energy to divide
         };
         
         return baseGenome;
