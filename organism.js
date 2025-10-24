@@ -83,10 +83,12 @@ export class Organism {
     createGenome() {
         // IMPROVEMENT: Genetic traits that can be inherited and mutated
         const baseGenome = {
-            metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.5 : 1.1), // lower cost for heterotrophs
-            reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 320 : 340), // increased for heterotrophs (nerf)
+            // Lower metabolic rate for decomposers so they need fewer nutrients
+            metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.35 : 1.1),
+            // Slightly lower reproduction threshold for decomposers (they reproduce with less energy)
+            reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 300 : 340),
             maxSpeed: this.type === 'decomposer' ? 25 : (55 + Math.random() * 12), // quicker heterotrophs
-            nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 0.95 : 0.75), // better uptake/use
+            nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 1.4 : 0.75), // better uptake/use
             mutationRate: 0.05,
             lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 300), // more sustainable
             maxCells: this.type === 'decomposer' ? 3 : (7 + Math.floor(Math.random() * 10)), // larger heterotroph colonies
@@ -1079,7 +1081,7 @@ export class Organism {
         let hasTarget = false;
         
         // Heterotrophs hunt smaller organisms
-        if (this.type === 'heterotrophic' && this.huntingCooldown === 0) {
+        if (this.type === 'heterotrophic' && this.duntingCooldown === 0) {
             if (!this.huntingTarget || this.huntingTarget.isDead) {
                 // Find prey with extended search radius for heterotrophs (red cells)
                 const searchRadius = 350; // increased search range
