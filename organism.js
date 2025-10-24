@@ -171,7 +171,7 @@ export class Organism {
         // NEW: Decomposers become slightly stronger with age
         if (this.type === 'decomposer') {
             const avgAge = this.cells.reduce((s, c) => s + c.age, 0) / Math.max(1, this.cells.length);
-            this.combatStrength = 1.0 + Math.min(0.6, avgAge / 150);
+            this.combatStrength = 1.0 + Math.min(1.2, avgAge / 90);
         }
         
         // NEW: Handle cell-cell mechanical interactions
@@ -1018,7 +1018,7 @@ export class Organism {
         
         // IMPROVEMENT: Check for cell membrane rupture
         // Consider organism dead only when no viable (non-dead) cells remain
-        const viabilityThreshold = (this.type === 'heterotrophic') ? 0.05 : 0.1;
+        const viabilityThreshold = (this.type === 'heterotrophic') ? 0.05 : (this.type === 'decomposer' ? 0.08 : 0.1);
         const hasViableCell = this.cells.some(c => !c.isDead && c.membraneIntegrity > viabilityThreshold);
         if (!hasViableCell) {
             this.isDead = true;

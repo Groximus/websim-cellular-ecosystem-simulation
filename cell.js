@@ -1102,16 +1102,16 @@ export class Cell {
         
         // NEW: Decomposer age-growth and fortification
         if (this.type === 'decomposer') {
-            const maxGrowth = this.baseRadius * 0.25;
+            const maxGrowth = this.baseRadius * 0.6;
             const t = Math.min(1, this.age / 120);
             const targetR = this.baseRadius + maxGrowth * t;
-            this.radius += (targetR - this.radius) * 0.1 * dt;
-            this.radius = Math.min(this.baseRadius * 1.3, this.radius);
-            // Age-buffed resilience
-            this.adhesionStrength = Math.min(1.0, this.adhesionStrength + 0.01 * dt);
-            this.stressResistance = Math.min(3.0, this.stressResistance + 0.01 * dt);
-            this.antioxidants = Math.min(60, this.antioxidants + 0.5 * dt);
-            this.membraneIntegrity = Math.min(1.0, this.membraneIntegrity + 0.005 * dt);
+            this.radius += (targetR - this.radius) * 0.2 * dt;
+            this.radius = Math.min(this.baseRadius * 1.6, this.radius);
+            // Age-buffed resilience (stronger scaling)
+            this.adhesionStrength = Math.min(1.0, this.adhesionStrength + 0.02 * dt);
+            this.stressResistance = Math.min(3.0, this.stressResistance + 0.02 * dt);
+            this.antioxidants = Math.min(70, this.antioxidants + 1.0 * dt);
+            this.membraneIntegrity = Math.min(1.0, this.membraneIntegrity + 0.01 * dt);
         }
     }
     
