@@ -59,5 +59,93 @@ export class Physics {
         // FUTURE IMPROVEMENT: Different permeabilities for different molecules
         // FUTURE IMPROVEMENT: Temperature dependence (Arrhenius equation)
     }
+    
+    // NEW: Calculate elastic collision between two circular objects
+    static resolveElasticCollision(obj1, obj2) {
+        // obj1 and obj2 should have: x, y, vx, vy, mass, radius
+        
+        const dx = obj2.x - obj1.x;
+        const dy = obj2.y - obj1.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        const minDistance = obj1.radius + obj2.radius;
+        
+        // Check if collision occurred
+        if (distance >= minDistance || distance === 0) {
+            return false; // No collision
+        }
+        
+        // Collision normal (unit vector from obj1 to obj2)
+        const nx = dx / distance;
+        const ny = dy / distance;
+        
+        // Relative velocity
+        const dvx = obj2.vx - obj1.vx;
+        const dvy = obj2.vy - obj1.vy;
+        
+        // Relative velocity along collision normal
+        const dvn = dvx * nx + dvy * ny;
+        
+        // Objects moving apart - no collision response needed
+        if (dvn > 0) return false;
+        
+        // Coefficient of restitution (0 = perfectly inelastic, 1 = perfectly elastic)
+        const restitution = 0.7;
+        
+        // Collision impulse magnitude
+        const impulseMagnitude = -(1 + restitution) * dvn / (1/obj1.mass + 1/obj2.mass);
+        
+        // Apply impulse to velocities
+        const impulseX = impulseMagnitude * nx;
+        const impulseY = impulseMagnitude * ny;
+        
+        obj1.vx -= impulseX / obj1.mass;
+        obj1.vy -= impulseY / obj1.mass;
+        obj2.vx += impulseX / obj2.mass;
+        obj2.vy += impulseY / obj2.mass;
+        
+        // Separate overlapping objects
+        const overlap = minDistance - distance;
+        const separationRatio = 0.5; // Split separation equally
+        const separationX = nx * overlap * separationRatio;
+        const separationY = ny * overlap * separationRatio;
+        
+        obj1.x -= separationX;
+        obj1.y -= separationY;
+        obj2.x += separationX;
+        obj2.y += separationY;
+        
+        return true; // Collision occurred
+    }
+    
+    // NEW: Check if two circles are colliding
+    static checkCircleCollision(x1, y1, r1, x2, y2, r2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        return distance < (r1 + r2);
+    }
+    
+    // NEW: Calculate collision force for soft-body response
+    static calculateCollisionForce(obj1, obj2, stiffness = 1000) {
+        const dx = obj2.x - obj1.x;
+        const dy = obj2.y - obj1.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        const minDistance = obj1.radius + obj2.radius;
+        
+        if (distance >= minDistance || distance === 0) {
+            return { fx: 0, fy: 0 };
+        }
+        
+        const overlap = minDistance - distance;
+        const forceMagnitude = overlap * stiffness;
+        
+        // Force direction (from obj2 to obj1, pushing them apart)
+        const nx = -dx / distance;
+        const ny = -dy / distance;
+        
+        return {
+            fx: nx * forceMagnitude,
+            fy: ny * forceMagnitude
+        };
+    }
 }
-

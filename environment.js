@@ -116,7 +116,10 @@ export class Environment {
         organism.environment = this;
         this.updateOrganismGrid(organism);
         
-        // Log organism creation with organism reference (only for generation > 1, handled in reproduce())
+        // Log organism creation
+        if (organism.generation > 1) {
+            this.logEvent('birth', `${organism.type} born (gen ${organism.generation})`);
+        }
     }
     
     removeOrganism(organism) {
@@ -134,11 +137,11 @@ export class Environment {
             this.decomposeOrganism(organism);
         }
         
-        // Log organism death - only for significant organisms, with organism reference
+        // Log organism death - only for significant organisms
         if (organism.isDead && (organism.cells.length > 3 || organism.generation > 3)) {
             const cellCount = organism.cells.length;
             const multicellText = cellCount > 1 ? ` (${cellCount} cells)` : '';
-            this.logEvent('death', `${organism.type} died at age ${organism.age.toFixed(1)}s${multicellText}`, organism);
+            this.logEvent('death', `${organism.type} died at age ${organism.age.toFixed(1)}s${multicellText}`);
         }
     }
     
@@ -240,6 +243,9 @@ export class Environment {
             }
         }
         
+        // NEW: Handle organism-organism collisions
+        this.handleOrganismCollisions(dt);
+        
         // AUTO-SPAWN: Keep ecosystem populated — spawn random organisms if low
         if (this.organisms.length < 10) {
             const toSpawn = 10 - this.organisms.length;
@@ -261,6 +267,76 @@ export class Environment {
         
         // NEW: Toxins degrade over time
         this.degradeToxins(dt);
+    }
+    
+    // NEW: Detect and resolve collisions between organisms
+    handleOrganismCollisions(dt) {
+        // Use spatial grid for efficient collision detection
+        for (let i = 0; i < this.organisms.length; i++) {
+            const org1 = this.organisms[i];
+            if (org1.isDead) continue;
+            
+            // Check nearby organisms in spatial grid
+            const nearby = this.getNearbyOrganisms(org1.x, org1.y, org1.radius * 4);
+            
+            for (const org2 of nearby) {
+                if (org2 === org1 || org2.isDead) continue;
+                
+                const distance = Math.hypot(org2.x - org1.x, org2.y - org1.y);
+                const minDistance = org1.radius + org2.radius;
+                
+                // Collision detected
+                if (distance < minDistance) {
+                    // Import Physics for collision resolution
+                    const { Physics } = await import('./physics.js');
+                    
+                    // Apply elastic collision
+                    const collisionOccurred = Physics.resolveElasticCollision(org1, org2);
+                    
+                    if (collisionOccurred) {
+                        // Energy loss from collision
+                        const impactEnergy = 0.5 * Math.hypot(org1.vx - org2.vx, org1.vy - org2.vy);
+                        org1.energy -= impactEnergy * 0.1;
+                        org2.energy -= impactEnergy * 0.1;
+                        
+                        // Stress on cells from impact
+                        const collisionForce = impactEnergy * 2;
+                        for (const cell of org1.cells) {
+                            cell.stressLevel += collisionForce * 0.5;
+                            cell.membraneIntegrity -= collisionForce * 0.001;
+                        }
+                        for (const cell of org2.cells) {
+                            cell.stressLevel += collisionForce * 0.5;
+                            cell.membraneIntegrity -= collisionForce * 0.001;
+                        }
+                        
+                        // Visual feedback: create collision particles
+                        if (this.renderer && collisionForce > 5) {
+                            const collisionX = (org1.x + org2.x) / 2;
+                            const collisionY = (org1.y + org2.y) / 2;
+                            
+                            for (let p = 0; p < 8; p++) {
+                                const angle = (p / 8) * Math.PI * 2;
+                                const speed = 30 + Math.random() * 20;
+                                this.renderer.addParticle(
+                                    collisionX, collisionY,
+                                    'energy',
+                                    {
+                                        velocity: {
+                                            x: Math.cos(angle) * speed,
+                                            y: Math.sin(angle) * speed
+                                        },
+                                        color: 'rgba(255, 255, 100, 0.8)',
+                                        size: 3,
+                                        maxLife: 0.4
+                                    }
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
     
     // NEW: Apply damage from environmental toxins
@@ -294,8 +370,7 @@ export class Environment {
             }
         }
         
-        // Store location in event for camera navigation
-        this.logEvent('stress', 'Toxin zone appeared in environment', { x, y, isLocation: true });
+        this.logEvent('stress', 'Toxin zone appeared in environment');
     }
     
     // NEW: Toxins naturally degrade
@@ -516,12 +591,11 @@ export class Environment {
         // Called from main.js but we'll define structure here
     }
     
-    logEvent(type, message, organism = null) {
+    logEvent(type, message) {
         this.events.push({
             type,
             message,
-            time: this.simulationTime,
-            organism: organism // Store reference to organism
+            time: this.simulationTime
         });
         
         // Keep only last 100 events

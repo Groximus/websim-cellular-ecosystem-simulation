@@ -1190,12 +1190,12 @@ export class Cell {
             this.apoptoticSignals > 100) {
             this.isApoptotic = true;
             
-            // Only log apoptosis for cells in large multicellular organisms (significant event), with organism reference
+            // Only log apoptosis for cells in large multicellular organisms (significant event)
             if (this.organism && this.organism.environment && this.organism.cells.length >= 8) {
                 const reason = this.oxidativeDamage > 50 ? 'oxidative damage' :
                              this.membraneIntegrity < 0.15 ? 'membrane failure' :
                              'accumulated stress';
-                this.organism.environment.logEvent('apoptosis', `Cell apoptosis in ${this.organism.cells.length}-cell organism (${reason})`, this.organism);
+                this.organism.environment.logEvent('apoptosis', `Cell apoptosis in ${this.organism.cells.length}-cell organism (${reason})`);
             }
         }
     }

@@ -212,8 +212,27 @@ export class Organism {
                 // Ideal distance based on adhesion
                 const idealDist = (cell1.radius + cell2.radius) * 1.1;
                 
+                // NEW: Prevent cell overlap with strong repulsion at close distances
+                if (dist < cell1.radius + cell2.radius && dist > 0.01) {
+                    // Hard collision - strong repulsive force
+                    const repulsionForce = (cell1.radius + cell2.radius - dist) * 2.0;
+                    const fx = (dx / dist) * repulsionForce;
+                    const fy = (dy / dist) * repulsionForce;
+                    
+                    cell1.relX -= fx * dt * 0.5;
+                    cell1.relY -= fy * dt * 0.5;
+                    cell2.relX += fx * dt * 0.5;
+                    cell2.relY += fy * dt * 0.5;
+                    
+                    // Collision damage
+                    const collisionStress = repulsionForce * 0.1;
+                    cell1.stressLevel += collisionStress;
+                    cell2.stressLevel += collisionStress;
+                    cell1.membraneIntegrity -= collisionStress * 0.001;
+                    cell2.membraneIntegrity -= collisionStress * 0.001;
+                }
+                
                 // Spring force (Hooke's law)
-                // FUTURE IMPROVEMENT: Non-linear elasticity (real cells don't follow Hooke's law perfectly)
                 const displacement = dist - idealDist;
                 const springConstant = 0.5 * Math.min(cell1.adhesionStrength, cell2.adhesionStrength);
                 const force = springConstant * displacement;
@@ -247,7 +266,6 @@ export class Organism {
         }
         
         // Check if cells have drifted too far (organism fragmentation)
-        // FUTURE IMPROVEMENT: Allow controlled fragmentation (asexual reproduction strategy)
         this.checkOrganismIntegrity();
     }
     
@@ -792,9 +810,9 @@ export class Organism {
         
         if (!dividingCell) return;
         
-        // Log multicellular formation - only first time, with organism reference
+        // Log multicellular formation - only first time
         if (this.cells.length === 1 && this.environment) {
-            this.environment.logEvent('multicellular', `${this.type} forming multicellular organism`, this);
+            this.environment.logEvent('multicellular', `${this.type} forming multicellular organism`);
         }
         
         // Cell division costs energy (reduced cost)
@@ -868,11 +886,11 @@ export class Organism {
             }
         }
         
-        // Log major growth milestones only, with organism reference
+        // Log major growth milestones only
         if (this.environment) {
             if (this.cells.length === 5 || this.cells.length === 10 || this.cells.length === 15 || 
                 (this.cells.length >= 20 && this.cells.length % 10 === 0)) {
-                this.environment.logEvent('multicellular', `${this.type} grew to ${this.cells.length} cells`, this);
+                this.environment.logEvent('multicellular', `${this.type} grew to ${this.cells.length} cells`);
             }
         }
     }
@@ -917,8 +935,6 @@ export class Organism {
         
         if (this.environment) {
             this.environment.addOrganism(offspring);
-            // Log with organism reference
-            this.environment.logEvent('birth', `${offspring.type} born (gen ${offspring.generation})`, offspring);
         }
     }
     

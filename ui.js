@@ -8,19 +8,19 @@ export class UI {
             }
         }, 100);
     }
-
+    
     setupControls() {
         // Play/Pause
         document.getElementById('playPause').addEventListener('click', () => {
             const isRunning = this.simulation.togglePause();
             document.getElementById('playPause').textContent = isRunning ? 'Pause' : 'Play';
         });
-
+        
         // Reset
         document.getElementById('reset').addEventListener('click', () => {
             this.simulation.reset();
         });
-
+        
         // Speed
         const speedSlider = document.getElementById('speedSlider');
         const speedValue = document.getElementById('speedValue');
@@ -29,7 +29,7 @@ export class UI {
             this.simulation.setSpeed(speed);
             speedValue.textContent = speed.toFixed(1) + 'x';
         });
-
+        
         // Environment controls
         const lightSlider = document.getElementById('lightSlider');
         const lightValue = document.getElementById('lightValue');
@@ -38,7 +38,7 @@ export class UI {
             this.simulation.environment.setLightIntensity(light);
             lightValue.textContent = lightSlider.value + '%';
         });
-
+        
         const tempSlider = document.getElementById('tempSlider');
         const tempValue = document.getElementById('tempValue');
         tempSlider.addEventListener('input', () => {
@@ -46,7 +46,7 @@ export class UI {
             this.simulation.environment.setTemperature(temp);
             tempValue.textContent = temp + '°C';
         });
-
+        
         const nutrientSlider = document.getElementById('nutrientSlider');
         const nutrientValue = document.getElementById('nutrientValue');
         nutrientSlider.addEventListener('input', () => {
@@ -54,20 +54,20 @@ export class UI {
             this.simulation.environment.setNutrientDensity(nutrients);
             nutrientValue.textContent = nutrientSlider.value + '%';
         });
-
+        
         // Camera controls
         document.getElementById('zoomIn').addEventListener('click', () => {
             this.simulation.renderer.zoom(1.2);
         });
-
+        
         document.getElementById('zoomOut').addEventListener('click', () => {
             this.simulation.renderer.zoom(0.8);
         });
-
+        
         document.getElementById('resetView').addEventListener('click', () => {
             this.simulation.renderer.resetView();
         });
-
+        
         // IMPROVEMENT: Visualization mode controls
         document.addEventListener('keydown', (e) => {
             if (e.key === '1') this.simulation.renderer.setVisualizationMode('normal');
@@ -76,39 +76,39 @@ export class UI {
             if (e.key === '4') this.simulation.renderer.setVisualizationMode('energy');
             if (e.key === 'm') this.simulation.renderer.toggleMinimap();
         });
-
+        
         // Event Log Toggle
         const eventLogHeader = document.getElementById('eventLogHeader');
         const eventLogToggle = document.getElementById('eventLogToggle');
         const eventLog = document.getElementById('eventLog');
-
+        
         eventLogHeader.addEventListener('click', () => {
             eventLog.classList.toggle('collapsed');
             eventLogToggle.classList.toggle('collapsed');
         });
-
+        
         // Start with log expanded
         eventLog.classList.remove('collapsed');
-
+        
         // Help Modal
         const modal = document.getElementById('helpModal');
         const helpBtn = document.getElementById('helpButton');
         const closeBtn = document.getElementsByClassName('close')[0];
-
+        
         helpBtn.addEventListener('click', () => {
             modal.style.display = 'block';
         });
-
+        
         closeBtn.addEventListener('click', () => {
             modal.style.display = 'none';
         });
-
+        
         window.addEventListener('click', (e) => {
             if (e.target === modal) {
                 modal.style.display = 'none';
             }
         });
-
+        
         // Close modal with Escape key
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && modal.style.display === 'block') {
@@ -116,13 +116,13 @@ export class UI {
             }
         });
     }
-
+    
     updateStats() {
         const stats = this.simulation.environment.getStats();
-
+        
         // Update event log
         this.updateEventLog();
-
+        
         const html = `
             <div><span class="stat-label">Total Organisms:</span> <span class="stat-value">${stats.totalOrganisms}</span></div>
             <div><span class="stat-label">Photosynthetic:</span> <span class="stat-value">${stats.photosynthetic}</span></div>
@@ -137,72 +137,32 @@ export class UI {
             <div><span class="stat-label">Avg Waste:</span> <span class="stat-value">${stats.avgWaste.toFixed(2)} mM</span></div>
             <div><span class="stat-label">Avg pH:</span> <span class="stat-value">${stats.avgpH.toFixed(2)}</span></div>
         `;
-
+        
         document.getElementById('stats').innerHTML = html;
     }
-
+    
     updateEventLog() {
         const events = this.simulation.environment.getRecentEvents(20);
         const html = events.map(event => {
             const timeStr = event.time.toFixed(1) + 's';
-
-            // Create "Go to" button if event has organism or location reference
-            let goToButton = '';
-            if (event.organism) {
-                // Check if organism is location data or actual organism
-                if (event.organism.isLocation) {
-                    goToButton = ` <button class="event-goto-btn" data-event-id="${event.time}" data-x="${event.organism.x}" data-y="${event.organism.y}" style="font-size: 0.7rem; padding: 2px 6px; margin-left: 4px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #fff; cursor: pointer; border-radius: 2px;">Go to</button>`;
-                } else if (this.simulation.environment.organisms.includes(event.organism)) {
-                    // Organism still exists
-                    goToButton = ` <button class="event-goto-btn" data-event-id="${event.time}" data-organism-id="${this.simulation.environment.organisms.indexOf(event.organism)}" style="font-size: 0.7rem; padding: 2px 6px; margin-left: 4px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #fff; cursor: pointer; border-radius: 2px;">Go to</button>`;
-                }
-            }
-
             return `<div class="event-item event-${event.type}">
-                <span class="timestamp">[${timeStr}]</span> ${event.message}${goToButton}
+                <span class="timestamp">[${timeStr}]</span> ${event.message}
             </div>`;
         }).join('');
-
+        
         document.getElementById('eventLog').innerHTML = html || '<div class="event-item" style="opacity: 0.5;">No events yet...</div>';
-
-        // Add event listeners to all "Go to" buttons
-        const buttons = document.querySelectorAll('.event-goto-btn');
-        buttons.forEach(button => {
-            button.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const organismId = button.getAttribute('data-organism-id');
-                const x = button.getAttribute('data-x');
-                const y = button.getAttribute('data-y');
-
-                if (organismId !== null) {
-                    const organism = this.simulation.environment.organisms[parseInt(organismId)];
-                    if (organism && !organism.isDead) {
-                        // Center camera on organism
-                        this.simulation.renderer.targetCameraX = organism.x;
-                        this.simulation.renderer.targetCameraY = organism.y;
-                        // Also select the organism
-                        this.simulation.environment.selectedOrganism = organism;
-                        this.updateOrganismInfo();
-                    }
-                } else if (x !== null && y !== null) {
-                    // Center camera on location
-                    this.simulation.renderer.targetCameraX = parseFloat(x);
-                    this.simulation.renderer.targetCameraY = parseFloat(y);
-                }
-            });
-        });
     }
-
+    
     updateOrganismInfo() {
         const organism = this.simulation.environment.selectedOrganism;
-
+        
         if (!organism) {
             document.getElementById('organismInfo').innerHTML = 'Click an organism to see details<br><br><small>Press 1-4 to change view<br>Press M to toggle minimap</small>';
             return;
         }
-
+        
         const info = organism.getInfo();
-
+        
         // Cell details
         let cellDetails = '';
         if (organism.cells.length > 0) {
@@ -227,7 +187,7 @@ export class UI {
                 </div>
             `;
         }
-
+        
         const html = `
             <div><strong>Name:</strong> ${organism.name}</div>
             <div><strong>Type:</strong> ${info.type}</div>
@@ -258,7 +218,7 @@ export class UI {
                 </small>
             </div>
         `;
-
+        
         document.getElementById('organismInfo').innerHTML = html;
     }
 }

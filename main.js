@@ -116,6 +116,10 @@ class Simulation {
             isDragging = false;
         });
         
+        this.canvas.addEventListener('mouseleave', () => {
+            isDragging = false;
+        });
+        
         this.canvas.addEventListener('wheel', (e) => {
             e.preventDefault();
             const delta = e.deltaY > 0 ? 0.9 : 1.1;
