@@ -79,6 +79,10 @@ export class Organism {
         if (this.type === 'heterotrophic') {
             this.cellDivisionCooldown = 4.5; // require more time between divisions (nerf)
         }
+        // Slower division cadence for decomposers
+        if (this.type === 'decomposer') {
+            this.cellDivisionCooldown = 9;
+        }
         
         this.updatePhysicalProperties();
     }
@@ -96,7 +100,7 @@ export class Organism {
             mutationRate: 0.05,
             lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 300), // more sustainable
             maxCells: this.type === 'decomposer' ? 3 : (7 + Math.floor(Math.random() * 10)), // larger heterotroph colonies
-            cellDivisionThreshold: this.type === 'photosynthetic' ? 85 : (this.type === 'decomposer' ? 58 : (38)) // heterotrophs require more energy to divide (nerf)
+            cellDivisionThreshold: this.type === 'photosynthetic' ? 85 : (this.type === 'decomposer' ? 90 : (38)) // decomposers divide slower; higher threshold
         };
         
         return baseGenome;
