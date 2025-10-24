@@ -85,6 +85,8 @@ export class Organism {
         }
         
         this.updatePhysicalProperties();
+        // NEW: initialize combat strength with cell-count-based scaling
+        this.combatStrength = this.computeCombatStrength();
     }
     
     createGenome() {
@@ -208,6 +210,8 @@ export class Organism {
             const avgAge = this.cells.reduce((s, c) => s + c.age, 0) / Math.max(1, this.cells.length);
             this.combatStrength = 1.0 + Math.min(1.2, avgAge / 90);
         }
+        // NEW: Always incorporate cell-count-based scaling into combat strength
+        this.combatStrength = this.computeCombatStrength();
         
         // NEW: Handle cell-cell mechanical interactions
         this.handleCellularMechanics(dt);
@@ -1394,6 +1398,28 @@ export class Organism {
             }
         }
         return null;
+    }
+    
+    // NEW: Cell-count-based combat scaling with stronger penalty for heterotrophs
+    computeCellCountModifier() {
+        const n = Math.max(1, this.cells.length);
+        // Scale up to 8 cells; below that, apply penalty
+        const t = Math.min(1, n / 8);
+        if (this.type === 'heterotrophic') {
+            // 1 cell => 0.35x, grows to 1.0x by ~8 cells
+            return 0.35 + 0.65 * t;
+        } else {
+            // Others less penalized: 1 cell => 0.6x, to 1.0x by ~8 cells
+            return 0.6 + 0.4 * t;
+        }
+    }
+    
+    // NEW: Compute overall combat strength considering energy and cell count
+    computeCombatStrength() {
+        const base = (this.type === 'heterotrophic') ? 3.5 : 1.0;
+        const energyBoost = (this.type === 'heterotrophic') ? Math.min(2.5, this.getEnergyDivisionBoost()) : 1.0;
+        const cellMod = this.computeCellCountModifier();
+        return base * energyBoost * cellMod;
     }
     
     getInfo() {
