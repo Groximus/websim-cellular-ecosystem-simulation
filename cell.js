@@ -1337,7 +1337,6 @@ export class Cell {
         // - Cell shrinkage
         // - Membrane blebbing
         // - Controlled release of contents
-        this.radius *= Math.pow(0.95, dt);
         this.atp -= 10 * dt;
         this.membraneIntegrity -= 0.1 * dt;
         // NEW: Create apoptosis particle effects
@@ -1362,7 +1361,7 @@ export class Cell {
             }
         }
         // Cell is marked for removal when small enough
-        if (this.radius < 2 || this.membraneIntegrity < 0.05) {
+        if (this.membraneIntegrity < 0.05) {
             // Mark as dead but keep the cell object for scavengers
             this.membraneIntegrity = 0;
             this.isApoptotic = false;

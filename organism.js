@@ -505,14 +505,14 @@ export class Organism {
         // Photosynthesis: 6 CO2 + 6 H2O + light → C6H12O6 + 6 O2
         // Efficiency: ~3-6% of light energy converted (we use 5%)
         
-        const lightEnergy = this.environment.lightIntensity * 12 * dt * tempFactor; // Increased from 10 to 12
+        const lightEnergy = this.environment.lightIntensity * 18 * dt * tempFactor; // boosted light capture
         const co2Available = this.environment.getFieldValue(this.environment.co2, this.x, this.y);
         
         // Limited by light or CO2 (Liebig's law of minimum)
-        const maxPhotosynthesis = Math.min(lightEnergy * 0.06, co2Available * 2); // Increased efficiency from 0.05 to 0.06
+        const maxPhotosynthesis = Math.min(lightEnergy * 0.10, co2Available * 3.0); // higher efficiency and CO2 cap
         
         if (maxPhotosynthesis > 0) {
-            this.energy += maxPhotosynthesis * this.cells.length * 1.3; // Added 1.3x multiplier for photosynthetic organisms
+            this.energy += maxPhotosynthesis * this.cells.length * 1.9; // stronger ATP yield
             
             // Consume CO2
             this.environment.modifyFieldValue(
@@ -525,7 +525,7 @@ export class Organism {
             this.environment.modifyFieldValue(
                 this.environment.oxygen,
                 this.x, this.y,
-                maxPhotosynthesis * 2.0 * dt
+                maxPhotosynthesis * 2.2 * dt
             );
             
             // NEW: Create photosynthesis particle effects
