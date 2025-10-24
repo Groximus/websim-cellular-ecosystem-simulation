@@ -766,22 +766,33 @@ export class Cell {
         
         // Glucose transport (via GLUT transporters)
         const extGlucose = environment.getFieldValue(environment.nutrients, x, y);
-        const glucoseFlux = permeability * area * (extGlucose - this.glucose) * dt * 0.5;
+        // Feed boost when in nutrient-rich area
+        const feedBoost = 1 + Math.min(1.5, extGlucose * 0.3);
+        const glucoseFlux = permeability * area * (extGlucose - this.glucose) * dt * 1.2 * feedBoost;
         this.glucose += glucoseFlux;
         environment.modifyFieldValue(environment.nutrients, x, y, -glucoseFlux * 0.5);
         
-        // Passive nearby absorption (slow, health-boosting)
+        // Passive nearby absorption (slow, health-boosting) — stronger when surrounded by nutrients
         const nAvg = (environment.getFieldValue(environment.nutrients, x + 6, y) + environment.getFieldValue(environment.nutrients, x - 6, y) + environment.getFieldValue(environment.nutrients, x, y + 6) + environment.getFieldValue(environment.nutrients, x, y - 6)) * 0.25;
-        const passive = Math.max(0, nAvg) * 0.01 * dt;
+        const passive = Math.max(0, nAvg) * 0.03 * dt;
         this.glucose += passive;
         this.membraneIntegrity = Math.min(1, this.membraneIntegrity + passive * 0.005);
         this.stressLevel = Math.max(0, this.stressLevel - passive * 0.8);
         
         // Update hunger based on absorption and energy state
         const intake = Math.max(0, glucoseFlux);
-        this.hunger += 0.06 * dt; // baseline hunger increase
-        this.hunger -= intake * 0.02; // absorption reduces hunger
+        // Baseline hunger increase slows in richer nutrient zones
+        let baselineIncrease = 0.06 * (1 - Math.min(0.7, extGlucose * 0.1));
+        this.hunger += baselineIncrease * dt;
+        // Absorption reduces hunger more strongly
+        this.hunger -= intake * 0.06;
+        this.hunger -= passive * 0.08;
+        // ATP state influence
         this.hunger += (this.atp < 30 ? 0.05 : (this.atp > 90 ? -0.03 : 0)) * dt;
+        // Extra small reduction when nutrients are abundant
+        if (extGlucose > 1) {
+            this.hunger -= Math.min(0.1 * dt, extGlucose * 0.02 * dt);
+        }
         this.hunger = Math.max(0, Math.min(1, this.hunger));
         
         // CO2 diffusion out
