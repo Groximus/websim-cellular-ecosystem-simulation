@@ -115,10 +115,33 @@ export class UI {
             }
         });
         
+        // NEW: Obituary Modal
+        const obituaryModal = document.getElementById('obituaryModal');
+        const obituaryBtn = document.getElementById('obituaryButton');
+        const obituaryCloseBtn = document.getElementById('obituaryClose');
+        
+        obituaryBtn.addEventListener('click', () => {
+            this.updateObituaryList();
+            obituaryModal.style.display = 'block';
+        });
+        
+        obituaryCloseBtn.addEventListener('click', () => {
+            obituaryModal.style.display = 'none';
+        });
+        
+        window.addEventListener('click', (e) => {
+            if (e.target === obituaryModal) {
+                obituaryModal.style.display = 'none';
+            }
+        });
+        
         // Close modal with Escape key
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && modal.style.display === 'block') {
                 modal.style.display = 'none';
+            }
+            if (e.key === 'Escape' && obituaryModal.style.display === 'block') {
+                obituaryModal.style.display = 'none';
             }
         });
     }
@@ -226,5 +249,160 @@ export class UI {
         `;
         
         document.getElementById('organismInfo').innerHTML = html;
+    }
+    
+    // NEW: Update obituary list display
+    updateObituaryList() {
+        const obituaries = this.simulation.environment.getObituaries();
+        const listContainer = document.getElementById('obituaryList');
+        
+        if (obituaries.length === 0) {
+            listContainer.innerHTML = '<div style="opacity: 0.5; text-align: center; padding: 2rem;">No deceased organisms yet...</div>';
+            return;
+        }
+        
+        // Reverse to show most recent deaths first
+        const html = obituaries.slice().reverse().map((obit, index) => {
+            const typeColor = obit.type === 'photosynthetic' ? '#88ff88' : 
+                             obit.type === 'decomposer' ? '#ddaa88' : '#ff8888';
+            
+            return `
+                <div class="obituary-entry" data-index="${obituaries.length - 1 - index}">
+                    <div class="obituary-entry-name" style="color: ${typeColor};">${obit.name}</div>
+                    <div class="obituary-entry-info">
+                        Age: ${obit.age.toFixed(1)}s | Gen: ${obit.generation} | Cells: ${obit.cellCount} | ${obit.deathCause}
+                    </div>
+                </div>
+            `;
+        }).join('');
+        
+        listContainer.innerHTML = html;
+        
+        // Add click handlers to each entry
+        const entries = listContainer.querySelectorAll('.obituary-entry');
+        entries.forEach(entry => {
+            entry.addEventListener('click', () => {
+                // Remove previous selection
+                entries.forEach(e => e.classList.remove('selected'));
+                entry.classList.add('selected');
+                
+                const index = parseInt(entry.dataset.index);
+                this.showObituaryDetail(obituaries[index]);
+            });
+        });
+    }
+    
+    // NEW: Show detailed stats for selected organism
+    showObituaryDetail(obituary) {
+        const detailContainer = document.getElementById('obituaryDetail');
+        const contentContainer = document.getElementById('obituaryDetailContent');
+        
+        const achievementsHtml = obituary.achievements.length > 0 
+            ? `<div style="margin-top: 1rem; padding: 0.75rem; background: rgba(255, 215, 0, 0.1); border: 1px solid rgba(255, 215, 0, 0.3); border-radius: 4px;">
+            <strong>🏆 Achievements:</strong> ${obituary.achievements.join(', ')}
+           </div>`
+            : '';
+        
+        const html = `
+            <div style="margin-bottom: 1rem;">
+                <strong>Name:</strong> ${obituary.name}<br>
+                <strong>Type:</strong> ${obituary.type}<br>
+                <strong>Cause of Death:</strong> ${obituary.deathCause}<br>
+                <strong>Time of Death:</strong> ${obituary.timeOfDeath.toFixed(1)}s
+            </div>
+            
+            ${achievementsHtml}
+            
+            <h4 style="margin-top: 1.5rem; margin-bottom: 0.75rem; font-size: 0.9rem; opacity: 0.9;">Life Statistics</h4>
+            <div class="obituary-stat-grid">
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Age at Death</div>
+                    <div class="obituary-stat-value">${obituary.age.toFixed(1)}s</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Generation</div>
+                    <div class="obituary-stat-value">${obituary.generation}</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Final Cell Count</div>
+                    <div class="obituary-stat-value">${obituary.cellCount}</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Final Energy</div>
+                    <div class="obituary-stat-value">${obituary.finalEnergy.toFixed(1)} ATP</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Energy Reserves</div>
+                    <div class="obituary-stat-value">${obituary.energyReserves.toFixed(1)}</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Final Size</div>
+                    <div class="obituary-stat-value">${obituary.finalRadius.toFixed(1)}μm</div>
+                </div>
+            </div>
+            
+            <h4 style="margin-top: 1.5rem; margin-bottom: 0.75rem; font-size: 0.9rem; opacity: 0.9;">Cellular Health</h4>
+            <div class="obituary-stat-grid">
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Total Cell Divisions</div>
+                    <div class="obituary-stat-value">${obituary.stats.totalDivisions}</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Avg Telomere Length</div>
+                    <div class="obituary-stat-value">${obituary.stats.avgTelomere.toFixed(1)}</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Avg DNA Damage</div>
+                    <div class="obituary-stat-value">${obituary.stats.avgDNADamage.toFixed(1)}</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Senescent Cells</div>
+                    <div class="obituary-stat-value">${obituary.stats.senescentCells}</div>
+                </div>
+            </div>
+            
+            <h4 style="margin-top: 1.5rem; margin-bottom: 0.75rem; font-size: 0.9rem; opacity: 0.9;">Interactions</h4>
+            <div class="obituary-stat-grid">
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Gene Transfers</div>
+                    <div class="obituary-stat-value">${obituary.stats.geneTransfers}</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Symbiotic Partners</div>
+                    <div class="obituary-stat-value">${obituary.stats.symbionts}</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Hunting Status</div>
+                    <div class="obituary-stat-value">${obituary.stats.huntingSuccess}</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Final Mass</div>
+                    <div class="obituary-stat-value">${obituary.stats.finalMass.toFixed(2)}</div>
+                </div>
+            </div>
+            
+            <h4 style="margin-top: 1.5rem; margin-bottom: 0.75rem; font-size: 0.9rem; opacity: 0.9;">Genome</h4>
+            <div class="obituary-stat-grid">
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Metabolic Rate</div>
+                    <div class="obituary-stat-value">${obituary.genome.metabolicRate.toFixed(2)}</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Nutrient Efficiency</div>
+                    <div class="obituary-stat-value">${obituary.genome.nutrientEfficiency.toFixed(2)}</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Max Speed</div>
+                    <div class="obituary-stat-value">${obituary.genome.maxSpeed.toFixed(1)}μm/s</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Lifespan</div>
+                    <div class="obituary-stat-value">${obituary.genome.lifespan.toFixed(0)}s</div>
+                </div>
+            </div>
+        `;
+        
+        contentContainer.innerHTML = html;
+        detailContainer.style.display = 'block';
     }
 }

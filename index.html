@@ -18,6 +18,7 @@
         <header>
             <h1>Cellular Ecosystem Simulation</h1>
             <p>Real-time biological simulation based on actual cellular biology</p>
+            <button id="obituaryButton" style="position: absolute; top: 1rem; right: 10rem; padding: 0.5rem 1rem;">Obituary</button>
             <button id="helpButton" style="position: absolute; top: 1rem; right: 2rem; padding: 0.5rem 1rem;">Help & Info</button>
         </header>
         
@@ -143,6 +144,23 @@
             
             <h3>Genetic Evolution</h3>
             <p>Each organism has a genome that affects metabolic rate, reproduction threshold, speed, efficiency, and lifespan. When reproducing, mutations can occur, allowing natural selection over generations.</p>
+        </div>
+    </div>
+    
+    <div id="obituaryModal" class="modal">
+        <div class="modal-content">
+            <span class="close" id="obituaryClose">&times;</span>
+            <h2>Obituary</h2>
+            <p style="opacity: 0.7; margin-bottom: 1rem;">Record of all deceased organisms</p>
+            
+            <div id="obituaryList" style="max-height: 500px; overflow-y: auto;">
+                <div style="opacity: 0.5; text-align: center; padding: 2rem;">No deceased organisms yet...</div>
+            </div>
+            
+            <div id="obituaryDetail" style="display: none; margin-top: 1.5rem; padding-top: 1.5rem; border-top: 2px solid rgba(255,255,255,0.2);">
+                <h3 style="margin-bottom: 1rem;">Organism Details</h3>
+                <div id="obituaryDetailContent"></div>
+            </div>
         </div>
     </div>
     

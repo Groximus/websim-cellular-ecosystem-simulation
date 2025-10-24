@@ -42,6 +42,9 @@ export class Environment {
         
         // NEW: Reference to renderer for particle effects
         this.renderer = null;
+        
+        // NEW: Obituary tracking
+        this.obituaries = [];
     }
     
     initializeGrid() {
@@ -137,6 +140,9 @@ export class Environment {
         
         // IMPROVEMENT: Decomposition - dead organisms become nutrient sources
         if (organism.isDead) {
+            // NEW: Record obituary before decomposition
+            this.recordObituary(organism);
+            
             this.decomposeOrganism(organism);
         }
         
@@ -146,6 +152,69 @@ export class Environment {
             const multicellText = cellCount > 1 ? ` (${cellCount} cells)` : '';
             this.logEvent('death', `${organism.type} died at age ${organism.age.toFixed(1)}s${multicellText}`);
         }
+    }
+    
+    // NEW: Record complete organism stats at time of death
+    recordObituary(organism) {
+        const obituary = {
+            name: organism.name,
+            type: organism.type,
+            generation: organism.generation,
+            age: organism.age,
+            finalEnergy: organism.energy,
+            energyReserves: organism.energyReserves,
+            cellCount: organism.cells.length,
+            maxCellsReached: organism.cells.length,
+            timeOfDeath: this.simulationTime,
+            deathCause: this.determineDeathCause(organism),
+            genome: { ...organism.genome },
+            achievements: this.getOrganismAchievements(organism),
+            stats: {
+                totalDivisions: organism.cells.reduce((sum, c) => sum + c.divisionCount, 0),
+                avgTelomere: organism.cells.reduce((sum, c) => sum + c.telomereLength, 0) / organism.cells.length,
+                avgDNADamage: organism.cells.reduce((sum, c) => sum + c.dnaDamage, 0) / organism.cells.length,
+                senescentCells: organism.cells.filter(c => c.isSenescent).length,
+                apoptoticCells: organism.cells.filter(c => c.isApoptotic).length,
+                huntingSuccess: organism.huntingTarget ? 'Active' : 'None',
+                symbionts: organism.symbioticPartners.length,
+                geneTransfers: organism.geneticExchanges,
+                finalRadius: organism.radius,
+                finalMass: organism.mass
+            }
+        };
+        
+        this.obituaries.push(obituary);
+    }
+    
+    // NEW: Determine likely cause of death
+    determineDeathCause(organism) {
+        if (organism.energy <= 0) return 'Starvation';
+        if (organism.age >= organism.genome.lifespan) return 'Old Age';
+        
+        const avgMembraneIntegrity = organism.cells.reduce((sum, c) => sum + c.membraneIntegrity, 0) / organism.cells.length;
+        if (avgMembraneIntegrity < 0.2) return 'Membrane Failure';
+        
+        const avgOxidativeDamage = organism.cells.reduce((sum, c) => sum + c.oxidativeDamage, 0) / organism.cells.length;
+        if (avgOxidativeDamage > 50) return 'Oxidative Stress';
+        
+        const apoptoticCount = organism.cells.filter(c => c.isApoptotic).length;
+        if (apoptoticCount > organism.cells.length * 0.5) return 'Mass Apoptosis';
+        
+        return 'Unknown';
+    }
+    
+    // NEW: Determine achievements of organism
+    getOrganismAchievements(organism) {
+        const achievements = [];
+        
+        if (organism.cells.length >= 10) achievements.push('Multicellular Master');
+        if (organism.generation >= 5) achievements.push('Lineage Founder');
+        if (organism.age > organism.genome.lifespan * 0.9) achievements.push('Long-lived');
+        if (organism.energyReserves > 200) achievements.push('Well-fed');
+        if (organism.geneticExchanges > 0) achievements.push('Genetic Pioneer');
+        if (organism.symbioticPartners.length > 2) achievements.push('Social Organism');
+        
+        return achievements;
     }
     
     decomposeOrganism(organism) {
@@ -667,5 +736,9 @@ export class Environment {
             // If dynamic import fails (older runtime), skip spawning
             console.warn('spawnRandomOrganism import failed', err);
         });
+    }
+    
+    getObituaries() {
+        return this.obituaries;
     }
 }

@@ -343,3 +343,66 @@ input[type="range"]::-moz-range-thumb {
 .event-differentiation { color: #88ddff; }
 .event-multicellular { color: #ff88ff; }
 .event-stress { color: #ffff88; }
+
+.obituary-entry {
+    padding: 0.75rem;
+    margin-bottom: 0.5rem;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.obituary-entry:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.obituary-entry.selected {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 100, 0.5);
+}
+
+.obituary-entry-name {
+    font-weight: bold;
+    font-size: 0.95rem;
+}
+
+.obituary-entry-info {
+    font-size: 0.8rem;
+    opacity: 0.7;
+    margin-top: 0.25rem;
+}
+
+#obituaryDetail {
+    animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.obituary-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem;
+    font-size: 0.875rem;
+}
+
+.obituary-stat {
+    padding: 0.5rem;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 4px;
+}
+
+.obituary-stat-label {
+    opacity: 0.6;
+    font-size: 0.75rem;
+    margin-bottom: 0.25rem;
+}
+
+.obituary-stat-value {
+    font-weight: bold;
+}
