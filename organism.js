@@ -61,6 +61,9 @@ export class Organism {
         // NEW: Population-level genetics
         this.geneticDiversity = 1.0;
         
+        // NEW: High energy boost factor
+        this.highEnergyBoost = 0;
+        
         // Metabolism constants - now derived from genome
         this.baseMetabolicRate = this.genome.metabolicRate;
         this.reproductionThreshold = this.genome.reproductionThreshold;
@@ -187,6 +190,21 @@ export class Organism {
         // Update all cells (pass organism reference for cell-cell interactions)
         for (const cell of this.cells) {
             cell.update(dt, this.environment, this.x, this.y, this);
+        }
+        
+        // NEW: Cap energy and apply high-energy bonuses for heterotrophs
+        this.energy = Math.min(this.energy, 2000);
+        if (this.type === 'heterotrophic' && this.energy > 500) {
+            this.highEnergyBoost = (this.energy - 500) / 1500; // 0..1
+            const k = (0.8 + 1.2 * this.highEnergyBoost) * dt;
+            for (const c of this.cells) {
+                c.rosLevel = Math.max(0, c.rosLevel - 3.0 * k);
+                c.stressLevel = Math.max(0, c.stressLevel - 2.5 * k);
+                c.dnaDamage = Math.max(0, c.dnaDamage - 1.8 * k);
+                if (this.highEnergyBoost > 0.5) c.contactInhibited = false;
+            }
+        } else {
+            this.highEnergyBoost = 0;
         }
         
         // NEW: Decomposers become slightly stronger with age
@@ -865,14 +883,19 @@ export class Organism {
     // NEW: Multicellular growth through cell division
     attemptCellDivision() {
         if (this.cells.length >= this.genome.maxCells) return;
-        if (this.energy < this.genome.cellDivisionThreshold) return;
-        if (this.timeSinceLastDivision < this.cellDivisionCooldown) return;
+        // NEW: Relax energy and cooldown thresholds with boost
+        let minEnergy = this.genome.cellDivisionThreshold;
+        if (this.highEnergyBoost > 0) minEnergy *= (1 - 0.5 * this.highEnergyBoost);
+        if (this.energy < minEnergy) return;
+        const cd = this.cellDivisionCooldown * (1 - 0.4 * this.highEnergyBoost);
+        if (this.timeSinceLastDivision < cd) return;
         
         // Find a cell ready for division (more lenient conditions)
         let dividingCell = null;
         for (const cell of this.cells) {
             const psPenalty = (this.type === 'photosynthetic' && cell.age > 50 && cell.misfoldedProteins > 200 && cell.dnaDamage > 10);
-            if (((cell.readyForDivision || cell.atp > (psPenalty ? 100 : 80)) && !cell.isApoptotic && cell.membraneIntegrity > 0.5)) {
+            const minIntegrity = 0.5 * (1 - 0.5 * this.highEnergyBoost);
+            if (((cell.readyForDivision || cell.atp > (psPenalty ? 100 : 80)) && !cell.isApoptotic && cell.membraneIntegrity > minIntegrity)) {
                 dividingCell = cell;
                 break;
             }
@@ -981,9 +1004,13 @@ export class Organism {
     }
     
     checkReproduction() {
-        // Heterotrophics require more cells to divide into a new organism
-        if (this.type === 'heterotrophic' && this.cells.length < 15) return;
-        if (this.energy > this.reproductionThreshold) {
+        // NEW: Reduce cell requirement and threshold with boost for heterotrophs
+        if (this.type === 'heterotrophic') {
+            const required = Math.max(5, 15 - Math.floor(this.highEnergyBoost * 10));
+            if (this.cells.length < required) return;
+        }
+        const reproThresh = this.reproductionThreshold * (1 - 0.4 * this.highEnergyBoost);
+        if (this.energy > reproThresh) {
             this.reproduce();
         }
     }

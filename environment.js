@@ -565,7 +565,7 @@ export class Environment {
         }
         // Scale waste effects per type (decomposers resist waste strongly)
         // Also reduce waste sensitivity for heterotrophs (more tolerant)
-        const wasteFactor = (organism.type === 'decomposer') ? 0.1 : (organism.type === 'heterotrophic' ? 1.0 : 1.0);
+        const wasteFactor = (organism.type === 'decomposer') ? 0.1 : (organism.type === 'heterotrophic' ? 0.6 : 1.0);
         if (wasteLevel > 0.2) {
             for (const cell of organism.cells) {
                 cell.rosLevel += wasteLevel * 2.5 * wasteFactor * dt;
