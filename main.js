@@ -25,14 +25,7 @@ class Simulation {
         this.environment.renderer = this.renderer;
         
         // Simulation state
-        this.isRunning = false; // start paused
-        const playBtn = document.getElementById('playPause');
-        if (playBtn) playBtn.textContent = 'Starting...';
-        setTimeout(() => {
-            this.isRunning = true;
-            if (playBtn) playBtn.textContent = 'Pause';
-        }, 3000);
-        
+        this.isRunning = true;
         this.speed = 1.0;
         this.lastTime = performance.now();
         this.deltaAccumulator = 0;

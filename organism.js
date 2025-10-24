@@ -95,7 +95,7 @@ export class Organism {
             // Slightly lower reproduction threshold for decomposers (they reproduce with less energy)
             reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 330 : 340), // higher threshold slows division
             // Buff heterotroph base maxSpeed substantially so they move faster
-            maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 55 + Math.random() * 10 : 55 + Math.random() * 12),
+            maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 80 + Math.random() * 20 : 55 + Math.random() * 12),
             nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 1.4 : 0.75), // better uptake/use
             mutationRate: 0.05,
             lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 300), // more sustainable
@@ -568,19 +568,23 @@ export class Organism {
             this.energy += consumed * 1.4; // reduced energy gain
         }
         
-        // Consume environmental toxins instead of nutrients (detoxifying feeders)
-        const toxins = this.environment.getFieldValue(this.environment.toxins, this.x, this.y);
-        if (toxins > 0.05) {
-            const detoxRate = 2.0 * dt * this.cells.length * tempFactor; // increased toxin uptake
-            const taken = Math.min(toxins, detoxRate);
-            this.environment.modifyFieldValue(this.environment.toxins, this.x, this.y, -taken); // remove toxic waste
-            this.energy += taken * 1.1;
-            this.environment.modifyFieldValue(this.environment.waste, this.x, this.y, -taken * 0.2); // slight waste cleanup
-            const hungerHeal = taken * 0.03 / Math.max(1, this.cells.length);
-            for (const cell of this.cells) {
-                cell.hunger = Math.max(0, cell.hunger - hungerHeal);
-                cell.stressLevel = Math.max(0, cell.stressLevel - 0.5 * dt);
-            }
+        // Also consume nutrients like heterotrophs (but less efficiently)
+        const nutrients = this.environment.getFieldValue(
+            this.environment.nutrients,
+            this.x, this.y
+        );
+        
+        if (nutrients > 0.1) {
+            const uptakeRate = 1.4 * dt * this.cells.length; // slower uptake
+            const consumed = Math.min(nutrients, uptakeRate);
+            
+            this.environment.modifyFieldValue(
+                this.environment.nutrients,
+                this.x, this.y,
+                -consumed
+            );
+            
+            this.energy += consumed * (this.type === 'heterotrophic' ? 5.0 : 3.2) * this.genome.nutrientEfficiency; // reduced gain
         }
         
         // NEW: Actively consume nearby dead cells from other organisms
@@ -640,7 +644,7 @@ export class Organism {
                 -consumed
             );
             
-            this.energy += consumed * (this.type === 'heterotrophic' ? 4.5 : 4.2) * this.genome.nutrientEfficiency;
+            this.energy += consumed * (this.type === 'heterotrophic' ? 5.0 : 4.2) * this.genome.nutrientEfficiency;
             
             // NEW: Create consumption particle effects
             if (this.environment.renderer && consumed > 0.5 && Math.random() < 0.2) {
@@ -831,12 +835,9 @@ export class Organism {
         this.x += this.vx * dt;
         this.y += this.vy * dt;
         
-        // Wrap around boundaries
-        if (this.x < 0) this.x += this.environment.width;
-        if (this.x > this.environment.width) this.x -= this.environment.width;
-        if (this.y < 0) this.y += this.environment.height;
-        if (this.y > this.environment.height) this.y -= this.environment.height;
-        
+        // Border collision instead of wrapping
+        this.handleBorderCollision();
+
         // Energy cost of movement
         const movementCost = speed * 0.001 * dt * this.mass;
         this.energy -= movementCost;
@@ -858,7 +859,31 @@ export class Organism {
             y: (up - current) / sampleDist
         };
     }
-    
+
+    // NEW: Handle collisions with world borders (bounce with damping)
+    handleBorderCollision() {
+        const w = this.environment.width;
+        const h = this.environment.height;
+        const r = Math.max(5, this.radius); // safety radius
+        const restitution = 0.6; // damping on bounce
+
+        if (this.x - r < 0) {
+            this.x = r;
+            if (this.vx < 0) this.vx = -this.vx * restitution;
+        } else if (this.x + r > w) {
+            this.x = w - r;
+            if (this.vx > 0) this.vx = -this.vx * restitution;
+        }
+
+        if (this.y - r < 0) {
+            this.y = r;
+            if (this.vy < 0) this.vy = -this.vy * restitution;
+        } else if (this.y + r > h) {
+            this.y = h - r;
+            if (this.vy > 0) this.vy = -this.vy * restitution;
+        }
+    }
+
     // NEW: Multicellular growth through cell division
     attemptCellDivision() {
         if (this.cells.length >= this.genome.maxCells) return;
@@ -1000,31 +1025,21 @@ export class Organism {
         
         offspring.generation = this.generation + 1;
         offspring.energy = this.reproductionCost * 0.8;
-
-        // Ensure offspring starts with exactly one cell taken from parent and age reset to 0s
-        // Remove the initial auto-created cell and transfer one real parental cell
-        offspring.cells = [];
-        if (this.cells.length > 0) {
-            // Choose a donor cell (healthiest by membrane integrity)
-            let donorIndex = 0;
-            let bestIntegrity = -Infinity;
-            for (let i = 0; i < this.cells.length; i++) {
-                const integ = this.cells[i].membraneIntegrity;
-                if (integ > bestIntegrity) { bestIntegrity = integ; donorIndex = i; }
+        
+        // For multicellular organisms, split cells more realistically
+        if (this.cells.length > 1) {
+            const splitPoint = Math.floor(this.cells.length / 2);
+            offspring.cells = this.cells.splice(splitPoint);
+            
+            // Reposition cells to be centered around new organism
+            for (const cell of offspring.cells) {
+                cell.relX += (offspring.x - this.x);
+                cell.relY += (offspring.y - this.y);
             }
-            const donorCell = this.cells.splice(donorIndex, 1)[0];
-            // Reset relative position and age for the new organism
-            donorCell.relX = 0;
-            donorCell.relY = 0;
-            donorCell.age = 0;
-            offspring.cells.push(donorCell);
-        } else {
-            // Fallback: if somehow no cells, keep its initial cell (already empty) by creating one
-            offspring.createInitialCell();
+            
+            this.updatePhysicalProperties();
         }
         
-        // Update physical properties for both organisms
-        this.updatePhysicalProperties();
         offspring.updatePhysicalProperties();
         
         if (this.environment) {
@@ -1123,25 +1138,10 @@ export class Organism {
                 hasTarget = true;
             }
         }
-
-        // Decomposers actively seek higher toxin zones (and waste when toxins are low)
-        if (this.type === 'decomposer') {
-            const localTox = this.environment.getFieldValue(this.environment.toxins, this.x, this.y);
-            const toxGrad = this.sampleToxinGradient();
-            const bias = localTox < 0.4 ? (1 + (0.4 - localTox) * 3) : 1; // stronger pull when toxins are low
-            targetX += toxGrad.x * 180 * bias;
-            targetY += toxGrad.y * 180 * bias;
-            hasTarget = true;
-            if (localTox < 0.2) {
-                const wasteGrad = this.sampleWasteGradient();
-                targetX += wasteGrad.x * 100;
-                targetY += wasteGrad.y * 100;
-            }
-        }
         
-        // All organisms avoid toxins, except decomposers who seek them
+        // All organisms avoid toxins
         const toxinLevel = this.environment.getFieldValue(this.environment.toxins, this.x, this.y);
-        if (this.type !== 'decomposer' && toxinLevel > 0.5) {
+        if (toxinLevel > 0.5) {
             const gradient = this.sampleToxinGradient();
             targetX -= gradient.x * 100; // Move away from toxins
             targetY -= gradient.y * 100;
@@ -1215,14 +1215,11 @@ export class Organism {
         this.x += this.vx * dt;
         this.y += this.vy * dt;
         
-        // Wrap around boundaries
-        if (this.x < 0) this.x += this.environment.width;
-        if (this.x > this.environment.width) this.x -= this.environment.width;
-        if (this.y < 0) this.y += this.environment.height;
-        if (this.y > this.environment.height) this.y -= this.environment.height;
+        // Border collision instead of wrapping
+        this.handleBorderCollision();
         
         // Energy cost of movement
-        const movementCost = speed * 0.001 * dt * this.mass;
+        const movementCost = Math.hypot(this.vx, this.vy) * 0.001 * dt * this.mass;
         this.energy -= movementCost;
     }
     
@@ -1238,18 +1235,30 @@ export class Organism {
         };
     }
 
-    // NEW: Gradient sampler for waste field (for decomposer navigation)
-    sampleWasteGradient() {
-        const sampleDist = 10;
-        const current = this.environment.getFieldValue(this.environment.waste, this.x, this.y);
-        const right = this.environment.getFieldValue(this.environment.waste, this.x + sampleDist, this.y);
-        const up = this.environment.getFieldValue(this.environment.waste, this.x, this.y + sampleDist);
-        return {
-            x: (right - current) / sampleDist,
-            y: (up - current) / sampleDist
-        };
+    // NEW: Handle collisions with world borders (bounce with damping)
+    handleBorderCollision() {
+        const w = this.environment.width;
+        const h = this.environment.height;
+        const r = Math.max(5, this.radius); // safety radius
+        const restitution = 0.6; // damping on bounce
+
+        if (this.x - r < 0) {
+            this.x = r;
+            if (this.vx < 0) this.vx = -this.vx * restitution;
+        } else if (this.x + r > w) {
+            this.x = w - r;
+            if (this.vx > 0) this.vx = -this.vx * restitution;
+        }
+
+        if (this.y - r < 0) {
+            this.y = r;
+            if (this.vy < 0) this.vy = -this.vy * restitution;
+        } else if (this.y + r > h) {
+            this.y = h - r;
+            if (this.vy > 0) this.vy = -this.vy * restitution;
+        }
     }
-    
+
     // NEW: Symbiotic relationships between organisms
     updateSymbioticRelationships(dt) {
         if (!this.environment) return;

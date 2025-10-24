@@ -465,6 +465,31 @@ export class Environment {
         
         // NEW: Toxins degrade over time
         this.degradeToxins(dt);
+
+        // NEW: Border toxin emission
+        this.emitBorderToxins(dt);
+    }
+    
+    // NEW: Continuously emit toxins along the world borders
+    emitBorderToxins(dt) {
+        const field = this.toxins;
+        const w = field.width;
+        const h = field.height;
+        if (!w || !h) return;
+
+        // Emission strength per second (scaled by dt)
+        const emission = 0.6 * dt;
+
+        // Top and bottom rows
+        for (let x = 0; x < w; x++) {
+            field.data[x] += emission;                 // top row (y=0)
+            field.data[(h - 1) * w + x] += emission;   // bottom row (y=h-1)
+        }
+        // Left and right columns
+        for (let y = 0; y < h; y++) {
+            field.data[y * w] += emission;             // left col (x=0)
+            field.data[y * w + (w - 1)] += emission;   // right col (x=w-1)
+        }
     }
     
     // NEW: Detect and resolve collisions between organisms
