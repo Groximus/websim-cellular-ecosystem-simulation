@@ -1097,10 +1097,14 @@ export class Cell {
     updateCellularAging(dt) {
         // Telomeres naturally shorten over time
         this.telomereLength -= 0.01 * dt;
+        // NEW: extra shortening scales slightly with age
+        this.telomereLength -= Math.min(0.03, this.age * 0.0002) * dt;
         // Oxidative stress accelerates telomere shortening
         if (this.rosLevel > 10) {
             this.telomereLength -= this.rosLevel * 0.002 * dt;
         }
+        // NEW: DNA damage causes additional telomere loss
+        this.telomereLength -= this.dnaDamage * 0.001 * dt;
         // Short telomeres reduce DNA repair capacity
         if (this.telomereLength < 50) {
             this.dnaRepairCapacity = this.telomereLength / 50;

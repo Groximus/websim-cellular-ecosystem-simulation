@@ -137,7 +137,9 @@ export class Organism {
         // New cells inside organism should start with organism average hunger (for single-cell start it's cell.hunger)
         cell.hunger = this.getAverageHunger ? this.getAverageHunger() : cell.hunger;
         this.cells.push(cell);
-        
+        // NEW: Initialize telomere to organism average telomere
+        const avgTel = this.cells.reduce((s, c) => s + (c.telomereLength || 100), 0) / this.cells.length;
+        cell.telomereLength = avgTel;
         // Give initial cell more ATP to jumpstart growth
         cell.atp = 120;
     }
@@ -917,7 +919,9 @@ export class Organism {
         dividingCell.antioxidants *= 0.5;
         
         // NEW: Inherit aging characteristics
-        newCell.telomereLength = dividingCell.telomereLength;
+        // NEW: new cells start with organism average telomere length
+        const avgTel = this.cells.reduce((s, c) => s + c.telomereLength, 0) / this.cells.length;
+        newCell.telomereLength = avgTel;
         newCell.divisionCount = dividingCell.divisionCount;
         newCell.mutationAccumulation = dividingCell.mutationAccumulation;
         newCell.dnaRepairCapacity = dividingCell.dnaRepairCapacity;
