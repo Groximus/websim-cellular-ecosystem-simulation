@@ -77,13 +77,13 @@ export class Organism {
         // IMPROVEMENT: Genetic traits that can be inherited and mutated
         const baseGenome = {
             metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.5 : 1.2),
-            reproductionThreshold: this.type === 'photosynthetic' ? 300 : (this.type === 'decomposer' ? 320 : 240), // slowed for photosynthetic
+            reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 320 : 240),
             maxSpeed: this.type === 'decomposer' ? 25 : (45 + Math.random() * 10),
             nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 0.95 : 0.6),
             mutationRate: 0.05,
             lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 250),
             maxCells: this.type === 'decomposer' ? 3 : (5 + Math.floor(Math.random() * 8)),
-            cellDivisionThreshold: this.type === 'photosynthetic' ? 70 : (this.type === 'decomposer' ? 58 : 50) // slowed division for photosynthetic
+            cellDivisionThreshold: this.type === 'photosynthetic' ? 85 : (this.type === 'decomposer' ? 58 : 50)
         };
         
         return baseGenome;

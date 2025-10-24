@@ -866,6 +866,9 @@ export class Cell {
             this.membraneIntegrity -= this.rosLevel * 0.0002 * dt;
         }
 
+        // Misfolded proteins and DNA damage further compromise membrane
+        this.membraneIntegrity -= (this.misfoldedProteins * 0.0003 + this.dnaDamage * 0.0002) * dt;
+
         // Enhanced repair: depends on ATP, antioxidants, heat shock proteins and local ECM
         // Base repair rate
         let repairRate = 0.01; // per second base
@@ -951,14 +954,21 @@ export class Cell {
             return;
         }
         
+        // NEW: reproduction slowdown modifiers (older organism, damage, photosynthetic)
+        const orgAge = this.organism ? (this.organism.cells.reduce((s, c) => s + c.age, 0) / Math.max(1, this.organism.cells.length)) : this.age;
+        const ageSlow = 1 - Math.min(0.5, orgAge / 200);
+        const damageSlow = 1 - Math.min(0.5, (this.misfoldedProteins * 0.02 + this.dnaDamage * 0.03));
+        const typeSlow = (this.organism && this.organism.type === 'photosynthetic') ? 0.8 : 1.0;
+        const reproductionModifier = Math.max(0.2, ageSlow * damageSlow * typeSlow);
+        
         // Cyclin accumulation drives cell cycle (faster rate)
         if (this.cyclePhase !== 'M') {
-            this.cyclinsLevel += dt * 0.05; // Increased from 0.04
+            this.cyclinsLevel += dt * 0.05 * reproductionModifier; // Increased from 0.04
         }
         
         switch (this.cyclePhase) {
             case 'G1': // Growth phase 1
-                this.cycleProgress += dt * 0.03; // Faster progression
+                this.cycleProgress += dt * 0.03 * reproductionModifier; // Faster progression
                 
                 // G1 checkpoint: check for sufficient size and nutrients (very lenient)
                 if (this.cycleProgress > 1.0 && this.atp > 40 && this.cyclinsLevel > 0.25) { // Further lowered
@@ -968,7 +978,7 @@ export class Cell {
                 break;
                 
             case 'S': // DNA synthesis phase
-                this.cycleProgress += dt * 0.02; // Faster
+                this.cycleProgress += dt * 0.02 * reproductionModifier; // Faster
                 
                 // DNA replication requires ATP
                 this.atp -= 1.0 * dt; // Further reduced cost
@@ -984,7 +994,7 @@ export class Cell {
                 break;
                 
             case 'G2': // Growth phase 2
-                this.cycleProgress += dt * 0.025; // Faster
+                this.cycleProgress += dt * 0.025 * reproductionModifier; // Faster
                 
                 // G2 checkpoint: check for DNA damage (more lenient)
                 const hasSignificantDamage = this.oxidativeDamage > 40 || this.membraneIntegrity < 0.25; // More tolerant
@@ -1001,7 +1011,7 @@ export class Cell {
                 break;
                 
             case 'M': // Mitosis
-                this.cycleProgress += dt * 0.04; // Faster mitosis
+                this.cycleProgress += dt * 0.04 * reproductionModifier; // Faster mitosis
                 this.atp -= 1.5 * dt; // Reduced from 2
                 
                 if (this.cycleProgress > 1.0) {
@@ -1049,13 +1059,13 @@ export class Cell {
         
         this.telomereLength = Math.max(0, this.telomereLength);
 
-        // Age-driven MV rise: older cells depolarize progressively (slower)
+        // Age-driven MV rise: older cells depolarize progressively (slightly stronger)
         const ageMV = Math.min(1, this.age / 100);
-        this.membranePotential += 1 * ageMV * dt; // reduced from 3
+        this.membranePotential += 2 * ageMV * dt; // reduced from 3
 
-        // NEW: Age-driven health decline
+        // NEW: Age-driven health decline (membrane drops slightly faster)
         const ageFactor = Math.min(1, this.age / 100); // scales up with age; 100s is old
-        this.membraneIntegrity -= 0.02 * ageFactor * dt;
+        this.membraneIntegrity -= 0.03 * ageFactor * dt;
         this.metabolicEfficiency = Math.max(0.4, this.metabolicEfficiency - 0.01 * ageFactor * dt);
         this.stressLevel += 1.5 * ageFactor * dt;
         this.rosLevel += 0.4 * ageFactor * dt;
