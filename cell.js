@@ -311,7 +311,7 @@ export class Cell {
         }
         
         // Stress naturally decays slower
-        this.stressLevel *= Math.pow(0.985, dt);
+        this.stressLevel *= Math.pow(0.995, dt);
         
         // Heat Shock Protein (HSP) response
         if (this.stressLevel > 10 && this.atp > 10) {
@@ -671,7 +671,7 @@ export class Cell {
             // Pumps fail without ATP - gradients collapse
             this.intracellularNa += 2 * dt;
             this.intracellularK -= 2 * dt;
-            this.membranePotential += 10 * dt; // Depolarization
+            this.membranePotential += 25 * dt; // faster depolarization when pumps fail
         } else {
             // Na+/K+ ATPase: 3 Na+ out, 2 K+ in, 1 ATP consumed
             const pumpRate = 5 * dt * this.membraneIntegrity;
@@ -690,8 +690,11 @@ export class Cell {
             // Simplified: more negative with good gradients
             const gradientQuality = (140 - this.intracellularNa) / 140;
             this.membranePotential = -70 * gradientQuality;
-            // Depolarization from damage/misfolding (raises mV toward 0 as it worsens)
-            this.membranePotential += ((this.misfoldedProteins * 0.01) + (this.dnaDamage * 0.02)) * dt;
+            // Strong depolarization from damage/misfolding/stress/oxidative damage
+            const depolFromDamage = ((this.misfoldedProteins + this.dnaDamage) * 0.2
+                                    + this.stressLevel * 0.05
+                                    + this.oxidativeDamage * 0.03) * dt;
+            this.membranePotential += depolFromDamage;
         }
         
         // Clamp values
