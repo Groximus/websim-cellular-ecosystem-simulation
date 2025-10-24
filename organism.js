@@ -478,6 +478,9 @@ export class Organism {
         
         // All cells perform cellular respiration
         this.cellularRespiration(dt, tempFactor);
+        
+        // NEW: Organism-level energy penalty from hungry cells
+        this.applyHungerImpact(dt);
     }
     
     photosynthesize(dt, tempFactor = 1) {
@@ -1079,7 +1082,7 @@ export class Organism {
         let hasTarget = false;
         
         // Heterotrophs hunt smaller organisms
-        if (this.type === 'heterotrophic' && this.huntingCooldown === 0) {
+        if (this.type === 'heterotrophic' && this.duntingCooldown === 0) {
             if (!this.huntingTarget || this.huntingTarget.isDead) {
                 // Find prey with extended search radius for heterotrophs (red cells)
                 const searchRadius = 350; // increased search range
@@ -1294,6 +1297,26 @@ export class Organism {
                     cell.relY += (cell.relY / dist) * pushForce;
                 }
             }
+        }
+    }
+    
+    // NEW: Aggregate hunger impact reduces organism energy
+    applyHungerImpact(dt) {
+        // Sum hunger above a mild threshold; photosynthetic cells are slightly harsher
+        let penalty = 0;
+        for (const cell of this.cells) {
+            const excess = Math.max(0, cell.hunger - 0.3); // start penalizing above 30% hunger
+            if (excess > 0) {
+                const typeFactor = (this.type === 'photosynthetic') ? 1.3 : (this.type === 'heterotrophic' ? 0.9 : 1.0);
+                // Scale by cell size mildly to reflect maintenance burden
+                const sizeScale = 0.5 + (cell.radius / 20);
+                penalty += excess * typeFactor * sizeScale;
+            }
+        }
+        // Apply penalty scaled by time; clamp to avoid extreme spikes
+        if (penalty > 0) {
+            const maxPerSecond = 8; // safety cap
+            this.energy -= Math.min(maxPerSecond, penalty) * dt;
         }
     }
     
