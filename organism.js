@@ -1050,19 +1050,16 @@ export class Organism {
         const boost = this.getEnergyDivisionBoost();
         offspring.energy = this.reproductionCost * 0.8 * Math.pow(boost, 0.8);
         
-        // For multicellular organisms, split cells more realistically
-        if (this.cells.length > 1) {
-            const splitPoint = Math.floor(this.cells.length / 2);
-            offspring.cells = this.cells.splice(splitPoint);
-            
-            // Reposition cells to be centered around new organism
-            for (const cell of offspring.cells) {
-                cell.relX += (offspring.x - this.x);
-                cell.relY += (offspring.y - this.y);
-            }
-            
-            this.updatePhysicalProperties();
-        }
+        // remove multicellular split: offspring always starts with a single age-0 cell
+        // if (this.cells.length > 1) {
+        //     const splitPoint = Math.floor(this.cells.length / 2);
+        //     offspring.cells = this.cells.splice(splitPoint);
+        //     for (const cell of offspring.cells) {
+        //         cell.relX += (offspring.x - this.x);
+        //         cell.relY += (offspring.y - this.y);
+        //     }
+        //     this.updatePhysicalProperties();
+        // }
         
         offspring.updatePhysicalProperties();
         
