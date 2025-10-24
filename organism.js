@@ -61,7 +61,7 @@ export class Organism {
         // Metabolism constants - now derived from genome
         this.baseMetabolicRate = this.genome.metabolicRate;
         this.reproductionThreshold = this.genome.reproductionThreshold;
-        this.reproductionCost = 100;
+        this.reproductionCost = 140;
         
         // Grid position for spatial partitioning
         this.gridX = 0;
@@ -77,14 +77,13 @@ export class Organism {
         // IMPROVEMENT: Genetic traits that can be inherited and mutated
         const baseGenome = {
             metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.5 : 1.2),
-            // Nerfed decomposers: higher reproduction threshold to slow expansion
-            reproductionThreshold: this.type === 'photosynthetic' ? 160 : (this.type === 'decomposer' ? 260 : 240), // Red cells need much more energy to reproduce
+            reproductionThreshold: this.type === 'photosynthetic' ? 220 : (this.type === 'decomposer' ? 320 : 320), // increased thresholds to reduce births
             maxSpeed: this.type === 'decomposer' ? 25 : (45 + Math.random() * 10),
-            nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 0.95 : 0.6), // Red cells less efficient
+            nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 0.95 : 0.6),
             mutationRate: 0.05,
-            lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 250), // Red cells shorter lifespan
+            lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 250),
             maxCells: this.type === 'decomposer' ? 3 : (5 + Math.floor(Math.random() * 8)),
-            cellDivisionThreshold: this.type === 'photosynthetic' ? 55 : (this.type === 'decomposer' ? 58 : 70) // Red cells need more energy for cell division
+            cellDivisionThreshold: this.type === 'photosynthetic' ? 55 : (this.type === 'decomposer' ? 58 : 70)
         };
         
         return baseGenome;
@@ -990,18 +989,18 @@ export class Organism {
     
     // NEW: Healing pulse when a cell dies inside the organism
     applyCellDeathHealing(deadCell) {
-        const bonus = 20 + (deadCell?.mass || 0) * 200;
+        const bonus = 3 + (deadCell?.mass || 0) * 30; // heavily reduced reserve bonus
         for (const cell of this.cells) {
             if (cell === deadCell || cell.isDead) continue;
-            cell.stressLevel = Math.max(0, cell.stressLevel - 8);
-            cell.apoptoticSignals = Math.max(0, cell.apoptoticSignals - 12);
-            cell.oxidativeDamage = Math.max(0, cell.oxidativeDamage - 3);
-            cell.antioxidants = Math.min(50, cell.antioxidants + 5);
-            cell.heatShockProteins = Math.min(100, cell.heatShockProteins + 4);
-            cell.membraneIntegrity = Math.min(1, cell.membraneIntegrity + 0.05);
-            cell.atp = Math.min(200, cell.atp + 10);
+            cell.stressLevel = Math.max(0, cell.stressLevel - 2);
+            cell.apoptoticSignals = Math.max(0, cell.apoptoticSignals - 3);
+            cell.oxidativeDamage = Math.max(0, cell.oxidativeDamage - 1);
+            cell.antioxidants = Math.min(50, cell.antioxidants + 1);
+            cell.heatShockProteins = Math.min(100, cell.heatShockProteins + 1);
+            cell.membraneIntegrity = Math.min(1, cell.membraneIntegrity + 0.01);
+            cell.atp = Math.min(200, cell.atp + 2);
         }
-        this.energyReserves = Math.min(this.maxEnergyReserves, this.energyReserves + bonus * 0.5);
+        this.energyReserves = Math.min(this.maxEnergyReserves, this.energyReserves + bonus * 0.15);
     }
     
     // NEW: Intelligent movement with hunting and avoidance
