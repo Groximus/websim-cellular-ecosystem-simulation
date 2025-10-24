@@ -131,10 +131,19 @@ export class Organism {
     createInitialCell() {
         const cell = new Cell(0, 0, this.type);
         cell.age = 0; // ensure new cell age starts at 0
+        // New cells inside organism should start with organism average hunger (for single-cell start it's cell.hunger)
+        cell.hunger = this.getAverageHunger ? this.getAverageHunger() : cell.hunger;
         this.cells.push(cell);
         
         // Give initial cell more ATP to jumpstart growth
         cell.atp = 120;
+    }
+    
+    // NEW: return average hunger across all cells (0-1)
+    getAverageHunger() {
+        if (!this.cells || this.cells.length === 0) return 0;
+        const sum = this.cells.reduce((s, c) => s + (c.hunger || 0), 0);
+        return sum / this.cells.length;
     }
     
     updatePhysicalProperties() {
@@ -880,6 +889,8 @@ export class Organism {
         // New cell inherits some properties
         newCell.atp = dividingCell.atp * 0.5;
         dividingCell.atp *= 0.5;
+        // NEW: Start new cell hunger at organism average hunger
+        newCell.hunger = this.getAverageHunger();
         
         // NEW: Inherit cellular state
         newCell.glucose = dividingCell.glucose * 0.5;
@@ -1301,12 +1312,15 @@ export class Organism {
         const senescentCells = this.cells.filter(c => c.isSenescent).length;
         const avgAge = this.cells.reduce((sum, c) => sum + c.age, 0) / Math.max(1, this.cells.length); // NEW
         
+        const avgHunger = this.getAverageHunger();
+        
         return {
             type: this.type,
             cells: this.cells.length,
             energy: this.energy.toFixed(1),
             reserves: this.energyReserves.toFixed(1),
             age: avgAge.toFixed(1), // NEW: organism age = average cell age
+            avgHunger: (avgHunger).toFixed(2),
             generation: this.generation,
             radius: this.radius.toFixed(1),
             mass: this.mass.toFixed(2),
