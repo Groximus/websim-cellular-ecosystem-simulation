@@ -550,6 +550,12 @@ export class Environment {
             // Buff heterotroph resistance substantially
             toxinFactor = 0.03;
         }
+
+        // If organism is a decomposer, skip toxin damage entirely (they are unaffected)
+        if (organism.type === 'decomposer') {
+            return;
+        }
+
         if (toxinLevel > 0.1) {
             for (const cell of organism.cells) {
                 cell.rosLevel += toxinLevel * 5 * toxinFactor * dt;
@@ -567,6 +573,22 @@ export class Environment {
                 cell.membraneIntegrity -= wasteLevel * 0.001 * wasteFactor * dt;
             }
             organism.energy -= wasteLevel * 4 * wasteFactor * dt;
+        }
+
+        // NEW: Produce local toxic waste proportional to toxinFactor × (DNA damage + misfolded proteins)
+        // This makes toxin exposure generate more waste where it is causing molecular damage.
+        if (toxinLevel > 0.05) {
+            // Sum up DNA damage and misfolded proteins across non-decomposer cells
+            let damageSum = 0;
+            for (const cell of organism.cells) {
+                damageSum += (cell.dnaDamage || 0) + (cell.misfoldedProteins || 0);
+            }
+            // Scale: small multiplier to avoid runaway accumulation; include dt for time dependence
+            const wasteFromDamage = toxinLevel * toxinFactor * 0.002 * damageSum * dt;
+            if (wasteFromDamage > 0) {
+                // Deposit waste at organism position (small local pulse)
+                this.modifyFieldValue(this.waste, organism.x, organism.y, wasteFromDamage);
+            }
         }
     }
     
