@@ -74,7 +74,7 @@ export class Organism {
         this.environment = null;
         
         // NEW: Combat strength bonus for heterotrophs (stronger mechanical force)
-        this.combatStrength = this.type === 'heterotrophic' ? 2.5 : 1.0;
+        this.combatStrength = this.type === 'heterotrophic' ? 3.5 : 1.0;
         // Faster division cadence for heterotrophs
         if (this.type === 'heterotrophic') {
             this.cellDivisionCooldown = 4.5; // require more time between divisions (nerf)
@@ -176,7 +176,7 @@ export class Organism {
         
         // this.age += dt; // remove direct age accumulation, age is derived from cells now
         this.timeSinceLastDivision += dt;
-        this.huntingCooldown = Math.max(0, this.huntingCooldown - dt);
+        this.huntingCooldown = Math.max(0, this.duntingCooldown - dt);
         
         // Update all cells (pass organism reference for cell-cell interactions)
         for (const cell of this.cells) {
@@ -672,7 +672,7 @@ export class Organism {
 
         // Remember the previous target to avoid repeating immediately
         const prevId = this.huntingTarget ? this.huntingTarget.name : this.previousTargetId;
-        const searchRadius = 600;
+        const searchRadius = 800; // farther acquisition range
         const nearby = this.environment.getNearbyOrganisms(this.x, this.y, searchRadius);
 
         let best = null;
@@ -680,16 +680,20 @@ export class Organism {
 
         for (const prey of nearby) {
             if (prey === this || prey.isDead) continue;
-            // Only hunt smaller organisms
-            if (prey.radius >= this.radius * 0.9) continue;
+            // Do not target other heterotrophs
+            if (prey.type === 'heterotrophic') continue;
+            // Prefer smaller organisms
+            if (prey.radius >= this.radius * 0.95) continue;
 
             // Exclude the immediate previous target
             if (prevId && prey.name === prevId) continue;
 
             const dist = Math.hypot(prey.x - this.x, prey.y - this.y);
-            // Priority: photosynthetic > others, and closer is better
-            const typePriority = prey.type === 'photosynthetic' ? 2.0 : 1.0;
-            const sizeBias = Math.max(0.5, (this.radius / Math.max(1, prey.radius)) * 0.4); // slight preference for much smaller
+            // Priority: photosynthetic > decomposer; closer is better
+            const typePriority =
+                prey.type === 'photosynthetic' ? 3.0 :
+                prey.type === 'decomposer' ? 1.5 : 1.0;
+            const sizeBias = Math.max(0.4, (this.radius / Math.max(1, prey.radius)) * 0.5);
             const score = typePriority * sizeBias * (1 / (dist + 1));
 
             if (score > bestScore) {
@@ -707,39 +711,46 @@ export class Organism {
     // NEW: Heterotrophic attack siphon vs photosynthetic prey
     attackPrey(prey, dt) {
         if (!prey || prey.isDead) return;
-        const damagePerCell = 0.02 * this.combatStrength; // stronger impact
-        const stressPerCell = 1.0 * this.combatStrength;
-        const siphonEnergy = 8 * this.combatStrength; // better energy siphon
+        const damagePerCell = 0.05 * this.combatStrength; // increased damage
+        const stressPerCell = 2.0 * this.combatStrength;  // increased stress
+        const siphonEnergy = 14 * this.combatStrength;    // faster siphon
         
-        // Damage a subset of prey cells (up to 4 random)
-        const targetCount = Math.min(4, prey.cells.length);
+        // Damage a subset of prey cells (up to 6 random)
+        const targetCount = Math.min(6, prey.cells.length);
         for (let i = 0; i < targetCount; i++) {
             const idx = Math.floor(Math.random() * prey.cells.length);
             const c = prey.cells[idx];
             c.membraneIntegrity = Math.max(0, c.membraneIntegrity - damagePerCell * dt);
             c.stressLevel += stressPerCell * dt;
-            c.rosLevel += 0.5 * dt;
+            c.rosLevel += 0.8 * dt;
         }
         
-        // Gain nutrients and bolster useful stats when prey is photosynthetic
-        const typeBonus = prey.type === 'photosynthetic' ? 1.3 : 1.0;
-        this.energy += siphonEnergy * typeBonus * 1.15 * dt;
-        this.energyReserves = Math.min(this.maxEnergyReserves, this.energyReserves + (siphonEnergy * 0.7 * dt));
+        // Gain nutrients and bolster useful stats; decomposers less bonus than photosynthetic
+        const typeBonus = prey.type === 'photosynthetic' ? 1.6 : (prey.type === 'decomposer' ? 1.2 : 1.0);
+        this.energy += siphonEnergy * typeBonus * 1.2 * dt;
+        this.energyReserves = Math.min(this.maxEnergyReserves, this.energyReserves + (siphonEnergy * 0.9 * dt));
+        
+        // Slightly drain local nutrients from prey and add near attacker
+        if (this.environment) {
+            const drain = 0.12 * dt;
+            this.environment.modifyFieldValue(this.environment.nutrients, prey.x, prey.y, -drain);
+            this.environment.modifyFieldValue(this.environment.nutrients, this.x, this.y, drain * 0.6);
+        }
         
         // Bolster resilience stats
         for (const cell of this.cells) {
             if (cell.type === 'heterotrophic') {
-                cell.antioxidants = Math.min(80, cell.antioxidants + 1.5 * dt);
-                cell.proteasomeActivity = Math.min(1.3, cell.proteasomeActivity + 0.02 * dt);
-                cell.chaperoneProteins = Math.min(100, cell.chaperoneProteins + 1.0 * dt);
-                cell.stressLevel = Math.max(0, cell.stressLevel - 1.2 * dt);
-                cell.membraneIntegrity = Math.min(1.0, cell.membraneIntegrity + 0.005 * dt);
+                cell.antioxidants = Math.min(80, cell.antioxidants + 2.0 * dt);
+                cell.proteasomeActivity = Math.min(1.3, cell.proteasomeActivity + 0.03 * dt);
+                cell.chaperoneProteins = Math.min(100, cell.chaperoneProteins + 1.5 * dt);
+                cell.stressLevel = Math.max(0, cell.stressLevel - 1.6 * dt);
+                cell.membraneIntegrity = Math.min(1.0, cell.membraneIntegrity + 0.008 * dt);
             }
         }
         
         // Optional: small waste increase at prey location
         if (this.environment) {
-            this.environment.modifyFieldValue(this.environment.waste, prey.x, prey.y, 0.05 * dt);
+            this.environment.modifyFieldValue(this.environment.waste, prey.x, prey.y, 0.08 * dt);
         }
     }
     
