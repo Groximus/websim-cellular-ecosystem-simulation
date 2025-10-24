@@ -983,6 +983,25 @@ export class Organism {
                 );
             }
         }
+        
+        // NEW: Healing pulse when a cell dies inside the organism
+        this.applyCellDeathHealing();
+    }
+    
+    // NEW: Healing pulse when a cell dies inside the organism
+    applyCellDeathHealing(deadCell) {
+        const bonus = 20 + (deadCell?.mass || 0) * 200;
+        for (const cell of this.cells) {
+            if (cell === deadCell || cell.isDead) continue;
+            cell.stressLevel = Math.max(0, cell.stressLevel - 8);
+            cell.apoptoticSignals = Math.max(0, cell.apoptoticSignals - 12);
+            cell.oxidativeDamage = Math.max(0, cell.oxidativeDamage - 3);
+            cell.antioxidants = Math.min(50, cell.antioxidants + 5);
+            cell.heatShockProteins = Math.min(100, cell.heatShockProteins + 4);
+            cell.membraneIntegrity = Math.min(1, cell.membraneIntegrity + 0.05);
+            cell.atp = Math.min(200, cell.atp + 10);
+        }
+        this.energyReserves = Math.min(this.maxEnergyReserves, this.energyReserves + bonus * 0.5);
     }
     
     // NEW: Intelligent movement with hunting and avoidance

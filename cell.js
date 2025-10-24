@@ -1305,6 +1305,10 @@ export class Cell {
             this.membraneIntegrity = 0;
             this.isApoptotic = false;
             this.isDead = true;
+            // Trigger organism-wide healing response from this cell's death
+            if (this.organism && typeof this.organism.applyCellDeathHealing === 'function') {
+                this.organism.applyCellDeathHealing(this);
+            }
             // Freeze metabolic activity
             this.atp = 0;
             this.glucose = 0;
