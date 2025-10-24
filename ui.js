@@ -7,6 +7,12 @@ export class UI {
                 this.updateStats();
             }
         }, 100);
+        
+        // Auto-update selected organism panel regularly
+        this.updateOrganismInterval = setInterval(() => {
+            // Update organism info even when paused to reflect current selection state
+            this.updateOrganismInfo();
+        }, 100);
     }
     
     setupControls() {
