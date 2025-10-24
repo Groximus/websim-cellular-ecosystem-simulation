@@ -36,7 +36,7 @@ export class Organism {
         this.huntingTarget = null;
         this.huntingCooldown = 0;
         // NEW: Retarget timer and previous target tracking
-        this.retargetTimer = 15 + Math.random() * 15;
+        this.retargetTimer = 30; // fixed 30 seconds
         this.previousTargetId = null;
         
         // NEW: Symbiotic relationships
@@ -705,7 +705,7 @@ export class Organism {
         // Update target and retarget timer
         this.previousTargetId = prevId || null;
         this.huntingTarget = best || null;
-        this.retargetTimer = 15 + Math.random() * 15;
+        this.retargetTimer = 30; // fixed 30 seconds
     }
     
     // NEW: Heterotrophic attack siphon vs photosynthetic prey
