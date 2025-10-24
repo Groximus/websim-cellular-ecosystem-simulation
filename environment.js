@@ -626,7 +626,7 @@ export class Environment {
         this.diffuseField(this.nutrients, diffusionRate * 0.15);
         this.diffuseField(this.oxygen, diffusionRate * 2.0);
         this.diffuseField(this.co2, diffusionRate * 1.8);
-        this.diffuseField(this.waste, diffusionRate * 1.2); // 50% stronger spread (was 0.8)
+        this.osmoticDiffuseField(this.waste, diffusionRate * 1.8, 1.0); // use osmosis-like spread
         this.diffuseField(this.pH, diffusionRate * 0.2);
         this.diffuseField(this.signalingMolecules, diffusionRate * 1.5);
         this.diffuseField(this.toxins, diffusionRate * 0.4);
@@ -643,6 +643,32 @@ export class Environment {
         for (let i = 0; i < this.signalingMolecules.data.length; i++) {
             this.signalingMolecules.data[i] *= (1 - degradationRate);
         }
+    }
+    
+    osmoticDiffuseField(field, rate, k = 1.0) {
+        // Osmotic-like diffusion: flux proportional to concentration difference
+        const w = field.width, h = field.height, data = field.data;
+        const newData = new Float32Array(data); // start from current values
+        for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+                const idx = y * w + x;
+                // Right neighbor
+                if (x + 1 < w) {
+                    const ridx = idx + 1;
+                    const diff = data[idx] - data[ridx];
+                    const flux = k * rate * Math.max(0, diff);
+                    newData[idx] -= flux; newData[ridx] += flux;
+                }
+                // Down neighbor
+                if (y + 1 < h) {
+                    const didx = idx + w;
+                    const diff = data[idx] - data[didx];
+                    const flux = k * rate * Math.max(0, diff);
+                    newData[idx] -= flux; newData[didx] += flux;
+                }
+            }
+        }
+        field.data.set(newData);
     }
     
     diffuseField(field, rate) {
