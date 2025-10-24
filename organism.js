@@ -1204,15 +1204,15 @@ export class Organism {
             const localTox = this.environment.getFieldValue(this.environment.toxins, this.x, this.y);
             const toxGrad = this.sampleToxinGradient();
             // Move along the toxin gradient (toward higher toxins)
-            targetX += toxGrad.x * 150;
-            targetY += toxGrad.y * 150;
+            targetX += toxGrad.x * 300;
+            targetY += toxGrad.y * 300;
             hasTarget = true;
 
             // If toxin level is low locally, bias toward waste gradient as well
             if (localTox < 0.2) {
                 const wasteGrad = this.sampleWasteGradient();
-                targetX += wasteGrad.x * 100;
-                targetY += wasteGrad.y * 100;
+                targetX += wasteGrad.x * 180;
+                targetY += wasteGrad.y * 180;
             }
         }
         
