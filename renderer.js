@@ -1087,5 +1087,16 @@ export class Renderer {
             ctx.lineWidth = 2 / this.zoomLevel;
             ctx.stroke();
         }
+        
+        // NEW: highlight selected cell if any
+        const selCell = this.environment.selectedCell;
+        if (selCell) {
+            const x = organism.x + selCell.relX, y = organism.y + selCell.relY;
+            ctx.beginPath();
+            ctx.arc(x, y, selCell.radius * 1.3, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(255, 255, 120, 0.9)';
+            ctx.lineWidth = 3 / this.zoomLevel;
+            ctx.stroke();
+        }
     }
 }

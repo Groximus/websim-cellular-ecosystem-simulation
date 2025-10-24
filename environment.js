@@ -8,6 +8,7 @@ export class Environment {
         // Organisms in the environment
         this.organisms = [];
         this.selectedOrganism = null;
+        this.selectedCell = null; // NEW: track selected cell
         
         // Environmental parameters (based on real biological conditions)
         this.temperature = 37;
@@ -623,6 +624,25 @@ export class Environment {
     }
     
     selectOrganismAt(x, y) {
+        // NEW: try to select an individual cell first
+        this.selectedCell = null;
+        this.selectedOrganism = null;
+        let closestCell = null, closestOrg = null, closestDist = Infinity;
+        for (const organism of this.organisms) {
+            for (const cell of organism.cells) {
+                const cx = organism.x + cell.relX, cy = organism.y + cell.relY;
+                const d = Math.hypot(cx - x, cy - y);
+                if (d < cell.radius && d < closestDist) {
+                    closestDist = d; closestCell = cell; closestOrg = organism;
+                }
+            }
+        }
+        if (closestCell) {
+            this.selectedOrganism = closestOrg;
+            this.selectedCell = closestCell;
+            return;
+        }
+        
         // Find organism at click position - improved to select whole organism
         let closest = null;
         let closestDist = Infinity;
@@ -714,6 +734,7 @@ export class Environment {
     clear() {
         this.organisms = [];
         this.selectedOrganism = null;
+        this.selectedCell = null;
         this.initializeGrid();
         this.initializeChemicals();
     }

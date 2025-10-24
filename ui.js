@@ -184,6 +184,7 @@ export class UI {
     
     updateOrganismInfo() {
         const organism = this.simulation.environment.selectedOrganism;
+        const selectedCell = this.simulation.environment.selectedCell;
         
         if (!organism) {
             document.getElementById('organismInfo').innerHTML = 'Click an organism to see details<br><br><small>Press 1-4 to change view<br>Press M to toggle minimap</small>';
@@ -194,11 +195,11 @@ export class UI {
         
         // Cell details
         let cellDetails = '';
-        if (organism.cells.length > 0) {
-            const cell = organism.cells[0];
+        const cell = selectedCell || organism.cells[0]; // NEW: prefer selected cell
+        if (cell) {
             cellDetails = `
                 <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1);">
-                    <strong>Cell Details:</strong><br>
+                    <strong>Cell Details ${selectedCell ? '(Selected)' : ''}:</strong><br>
                     <small>
                     Cycle: ${cell.cyclePhase} (${(cell.cycleProgress * 100).toFixed(0)}%)<br>
                     Membrane: ${(cell.membraneIntegrity * 100).toFixed(0)}% | ${cell.membranePotential.toFixed(0)} mV<br>
