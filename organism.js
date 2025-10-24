@@ -814,21 +814,23 @@ export class Organism {
     }
     
     sampleGradient() {
-        const f = this.type === 'photosynthetic' ? this.environment.co2 : this.environment.nutrients;
-        const d = 20, x = this.x, y = this.y;
-        const c  = this.environment.getFieldValue(f, x, y);
-        const r  = this.environment.getFieldValue(f, x + d, y);
-        const l  = this.environment.getFieldValue(f, x - d, y);
-        const u  = this.environment.getFieldValue(f, x, y + d);
-        const dwn= this.environment.getFieldValue(f, x, y - d);
-        const avg = (c + r + l + u + dwn) / 5;
-        const gx = (r - l) / d, gy = (u - dwn) / d;
-        const avoidLow = (this.type !== 'photosynthetic' ? this.environment.nutrients : f);
-        if (this.environment.getFieldValue(avoidLow, x, y) < 0.3) {
-            // bias strongly toward richer side when local is poor
-            return { x: Math.sign(gx) * Math.max(Math.abs(gx), 0.02), y: Math.sign(gy) * Math.max(Math.abs(gy), 0.02) };
-        }
-        return { x: gx * (0.8 + avg * 0.4), y: gy * (0.8 + avg * 0.4) };
+        const sampleDist = 10;
+        const field = this.type === 'photosynthetic' ? this.environment.co2 : this.environment.nutrients;
+        const avg = (px, py) => (
+            this.environment.getFieldValue(field, px, py) +
+            this.environment.getFieldValue(field, px + 5, py) +
+            this.environment.getFieldValue(field, px - 5, py) +
+            this.environment.getFieldValue(field, px, py + 5) +
+            this.environment.getFieldValue(field, px, py - 5)
+        ) / 5;
+        const current = avg(this.x, this.y);
+        const right = avg(this.x + sampleDist, this.y);
+        const up = avg(this.x, this.y + sampleDist);
+        const avoidBoost = current < 0.4 ? Math.max(1, (0.4 - current) * 2) : 1;
+        return {
+            x: ((right - current) / sampleDist) * avoidBoost,
+            y: ((up - current) / sampleDist) * avoidBoost
+        };
     }
     
     // NEW: Multicellular growth through cell division
@@ -1298,7 +1300,7 @@ export class Organism {
         let penalty = 0;
         for (const cell of this.cells) {
             const excess = Math.max(0, cell.hunger - 0.2);
-            const typeFactor = (this.type === 'photosynthetic') ? 3.2 : (this.type === 'heterotrophic' ? 1.4 : 1.6);
+            const typeFactor = (this.type === 'photosynthetic') ? 2.25 : (this.type === 'heterotrophic' ? 1.4 : 1.6);
             const sizeScale = 0.8 + (cell.radius / 16);
             penalty += excess * typeFactor * sizeScale;
         }

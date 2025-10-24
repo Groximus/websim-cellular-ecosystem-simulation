@@ -193,18 +193,6 @@ export class Cell {
                 this.relX += Math.sign(gradX) * Math.min(1.0, Math.abs(gradX)) * 0.6 * (dt || 1);
                 this.relY += Math.sign(gradY) * Math.min(1.0, Math.abs(gradY)) * 0.6 * (dt || 1);
             }
-            // NEW: nutrient-aware local repositioning (average of nearby zones)
-            const n = environment.getFieldValue(environment.nutrients, worldX, worldY);
-            const nx = environment.getFieldValue(environment.nutrients, worldX + 8, worldY);
-            const ny = environment.getFieldValue(environment.nutrients, worldX, worldY + 8);
-            const nnx = environment.getFieldValue(environment.nutrients, worldX - 8, worldY);
-            const nny = environment.getFieldValue(environment.nutrients, worldX, worldY - 8);
-            const avgN = (n + nx + ny + nnx + nny) / 5;
-            const gradX = (nx - nnx), gradY = (ny - nny);
-            if (avgN < 0.4 || (gradX*gradX + gradY*gradY) > 0.0001) {
-                this.relX += Math.sign(gradX) * Math.min(1.2, Math.abs(gradX)) * 0.7 * (dt || 1);
-                this.relY += Math.sign(gradY) * Math.min(1.2, Math.abs(gradY)) * 0.7 * (dt || 1);
-            }
         }
         
         // NEW: Cell-cell interactions
@@ -223,7 +211,7 @@ export class Cell {
         
         // Hunger malus (stronger for photosynthetic cells when underfed)
         if (this.hunger > 0.3) {
-            const k = (this.type === 'photosynthetic' ? 2.2 : 0.9) * (this.hunger - 0.3);
+            const k = (this.type === 'photosynthetic' ? 1.6 : 0.9) * (this.hunger - 0.3);
             this.misfoldedProteins += 5.0 * k * dt;
             this.dnaDamage += 3.0 * k * dt;
             this.membraneIntegrity -= 0.02 * k * dt;
@@ -332,7 +320,7 @@ export class Cell {
         
         // Accumulate stress
         const previousStress = this.stressLevel;
-        this.stressLevel += environmentalStress * dt;
+        this.stressLevel += environmentalStress * 0.7 * dt;
         
         // NEW: Create stress particles when stress increases significantly
         if (this.organism && this.organism.environment && this.organism.environment.renderer) {
@@ -358,7 +346,9 @@ export class Cell {
         }
         
         // Stress naturally decays slower
-        this.stressLevel *= Math.pow(0.995, dt);
+        // this.stressLevel *= Math.pow(0.995, dt);
+        const extraDecay = this.stressLevel > 300 ? (this.stressLevel - 300) * 0.003 * dt : 0;
+        this.stressLevel = Math.max(0, this.stressLevel * Math.pow(0.995, dt) - extraDecay);
         // NEW: Stress drives genomic/protein damage production
         this.dnaDamage += this.stressLevel * 0.02 * dt;
         this.mutationAccumulation += this.stressLevel * 0.005 * dt;
@@ -779,6 +769,13 @@ export class Cell {
         const glucoseFlux = permeability * area * (extGlucose - this.glucose) * dt * 0.5;
         this.glucose += glucoseFlux;
         environment.modifyFieldValue(environment.nutrients, x, y, -glucoseFlux * 0.5);
+        
+        // Passive nearby absorption (slow, health-boosting)
+        const nAvg = (environment.getFieldValue(environment.nutrients, x + 6, y) + environment.getFieldValue(environment.nutrients, x - 6, y) + environment.getFieldValue(environment.nutrients, x, y + 6) + environment.getFieldValue(environment.nutrients, x, y - 6)) * 0.25;
+        const passive = Math.max(0, nAvg) * 0.01 * dt;
+        this.glucose += passive;
+        this.membraneIntegrity = Math.min(1, this.membraneIntegrity + passive * 0.005);
+        this.stressLevel = Math.max(0, this.stressLevel - passive * 0.8);
         
         // Update hunger based on absorption and energy state
         const intake = Math.max(0, glucoseFlux);
