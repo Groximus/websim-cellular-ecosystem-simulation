@@ -385,6 +385,13 @@ export class Cell {
         // ECM degrades naturally (matrix metalloproteinases)
         this.ecmAround *= Math.pow(0.98, dt);
         
+        // NEW: Strong ECM reduction from age, misfolding, and DNA damage
+        const agePenalty = Math.min(0.5, this.age / 100) * 2.0 * dt;
+        const misfoldPenalty = Math.min(3.0, this.misfoldedProteins * 0.02) * dt;
+        const dnaPenalty = Math.min(2.0, this.dnaDamage * 0.05) * dt;
+        this.ecmAround = Math.max(0, this.ecmAround - (agePenalty + misfoldPenalty + dnaPenalty));
+        this.ecmProduction = Math.max(0, this.ecmProduction - (0.5 * agePenalty + 0.3 * misfoldPenalty + 0.3 * dnaPenalty));
+        
         // ECM enhances adhesion
         const ecmBonus = Math.min(0.3, this.ecmAround * 0.01);
         this.adhesionStrength = Math.min(1.0, this.adhesionStrength + ecmBonus);
