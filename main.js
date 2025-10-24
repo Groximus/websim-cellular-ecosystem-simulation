@@ -25,7 +25,11 @@ class Simulation {
         this.environment.renderer = this.renderer;
         
         // Simulation state
-        this.isRunning = true;
+        this.isRunning = false;
+        this.countdown = 3;
+        const pp = document.getElementById('playPause');
+        if (pp) { pp.disabled = true; pp.textContent = 'Starting in 3'; }
+        
         this.speed = 1.0;
         this.lastTime = performance.now();
         this.deltaAccumulator = 0;
@@ -149,6 +153,14 @@ class Simulation {
         const frameTime = currentTime - this.lastTime;
         this.lastTime = currentTime;
         
+        // NEW: handle countdown
+        if (this.countdown > 0) {
+            this.countdown -= frameTime / 1000;
+            const pp = document.getElementById('playPause');
+            if (pp) pp.textContent = `Starting in ${Math.max(1, Math.ceil(this.countdown))}`;
+            if (this.countdown <= 0) { this.isRunning = true; if (pp) { pp.disabled = false; pp.textContent = 'Pause'; } }
+        }
+        
         if (this.isRunning) {
             // Accumulate time with speed multiplier
             this.deltaAccumulator += frameTime * this.speed;
@@ -162,6 +174,8 @@ class Simulation {
         
         // Always render (even when paused)
         this.renderer.render();
+        
+        if (this.countdown > 0) this.renderer.renderCountdown(Math.ceil(this.countdown));
         
         requestAnimationFrame(() => this.loop());
     }
