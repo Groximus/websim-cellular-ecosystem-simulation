@@ -87,7 +87,8 @@ export class Organism {
             metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.35 : 1.1),
             // Slightly lower reproduction threshold for decomposers (they reproduce with less energy)
             reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 300 : 340),
-            maxSpeed: this.type === 'decomposer' ? 25 : (55 + Math.random() * 12), // quicker heterotrophs
+            // Buff heterotroph base maxSpeed substantially so they move faster
+            maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 80 + Math.random() * 20 : 55 + Math.random() * 12),
             nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 1.4 : 0.75), // better uptake/use
             mutationRate: 0.05,
             lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 300), // more sustainable
@@ -815,29 +816,13 @@ export class Organism {
     sampleGradient() {
         // Sample chemical concentration gradient
         const sampleDist = 10;
-        const current = this.environment.getFieldValue(
-            this.type === 'photosynthetic' ? 
-                this.environment.co2 : 
-                this.environment.nutrients,
-            this.x,
-            this.y
-        );
+        // Photosynthetic organisms should follow nutrient gradients (prefer nutrients),
+        // others (heterotrophs) follow nutrients too; fallback to CO2 rarely.
+        const fieldForSampling = this.type === 'photosynthetic' ? this.environment.nutrients : this.environment.nutrients;
         
-        const right = this.environment.getFieldValue(
-            this.type === 'photosynthetic' ? 
-                this.environment.co2 : 
-                this.environment.nutrients,
-            this.x + sampleDist,
-            this.y
-        );
-        
-        const up = this.environment.getFieldValue(
-            this.type === 'photosynthetic' ? 
-                this.environment.co2 : 
-                this.environment.nutrients,
-            this.x,
-            this.y + sampleDist
-        );
+        const current = this.environment.getFieldValue(fieldForSampling, this.x, this.y);
+        const right = this.environment.getFieldValue(fieldForSampling, this.x + sampleDist, this.y);
+        const up = this.environment.getFieldValue(fieldForSampling, this.x, this.y + sampleDist);
         
         return {
             x: (right - current) / sampleDist,
@@ -1081,33 +1066,35 @@ export class Organism {
         let hasTarget = false;
         
         // Heterotrophs hunt smaller organisms
-        if (this.type === 'heterotrophic' && this.duntingCooldown === 0) {
-            if (!this.huntingTarget || this.huntingTarget.isDead) {
-                // Find prey with extended search radius for heterotrophs (red cells)
-                const searchRadius = 350; // increased search range
-                const nearby = this.environment.getNearbyOrganisms(this.x, this.y, searchRadius);
-                let bestPrey = null;
-                let bestScore = 0;
-                
-                for (const prey of nearby) {
-                    if (prey !== this && !prey.isDead && prey.radius < this.radius * 0.8) {
-                        const dist = Math.hypot(prey.x - this.x, prey.y - this.y);
-                        const typeBias = prey.type === 'photosynthetic' ? 1.8 : 1.0;
-                        const score = (prey.energy * typeBias) / (dist + 1); // prefer photosynthetic prey
-                        if (score > bestScore) {
-                            bestScore = score;
-                            bestPrey = prey;
+        if (this.type === 'heterotrophic') {
+            // Reduce reliance on a broken cooldown var; use huntingCooldown field
+            if (this.huntingCooldown <= 0) {
+                if (!this.huntingTarget || this.huntingTarget.isDead) {
+                    // Find prey with much larger search radius for heterotrophs
+                    const searchRadius = 600; // significantly farther search range
+                    const nearby = this.environment.getNearbyOrganisms(this.x, this.y, searchRadius);
+                    let bestPrey = null;
+                    let bestScore = 0;
+                    
+                    for (const prey of nearby) {
+                        if (prey !== this && !prey.isDead && prey.radius < this.radius * 0.8) {
+                            const dist = Math.hypot(prey.x - this.x, prey.y - this.y);
+                            const typeBias = prey.type === 'photosynthetic' ? 1.8 : 1.0;
+                            const score = (prey.energy * typeBias) / (dist + 1); // prefer photosynthetic prey
+                            if (score > bestScore) {
+                                bestScore = score;
+                                bestPrey = prey;
+                            }
                         }
                     }
+                    
+                    this.huntingTarget = bestPrey;
                 }
-                
-                this.huntingTarget = bestPrey;
-            }
-            
-            if (this.huntingTarget && !this.huntingTarget.isDead) {
-                targetX = this.huntingTarget.x - this.x;
-                targetY = this.huntingTarget.y - this.y;
-                hasTarget = true;
+                if (this.huntingTarget && !this.huntingTarget.isDead) {
+                    targetX = this.huntingTarget.x - this.x;
+                    targetY = this.huntingTarget.y - this.y;
+                    hasTarget = true;
+                }
             }
         }
         
@@ -1137,6 +1124,14 @@ export class Organism {
             const gradient = this.sampleGradient();
             targetX = gradient.x;
             targetY = gradient.y;
+            // Photosynthetic organisms move less when local nutrients are high (they linger)
+            if (this.type === 'photosynthetic') {
+                const localNutrients = this.environment.getFieldValue(this.environment.nutrients, this.x, this.y);
+                // If local nutrients above threshold, dampen movement force to make them linger
+                const lingerFactor = localNutrients > 1.5 ? 0.2 : (localNutrients > 0.8 ? 0.5 : 1.0);
+                targetX *= lingerFactor;
+                targetY *= lingerFactor;
+            }
         }
         
         // Apply movement forces
