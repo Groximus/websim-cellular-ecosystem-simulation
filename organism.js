@@ -480,11 +480,11 @@ export class Organism {
                 -maxPhotosynthesis * 0.5 * dt
             );
             
-            // Produce O2
+            // GREATLY increase oxygen production from photosynthesis
             this.environment.modifyFieldValue(
                 this.environment.oxygen,
                 this.x, this.y,
-                maxPhotosynthesis * 0.5 * dt
+                maxPhotosynthesis * 2.0 * dt
             );
             
             // NEW: Create photosynthesis particle effects
@@ -1029,6 +1029,18 @@ export class Organism {
             const gradient = this.sampleToxinGradient();
             targetX -= gradient.x * 100; // Move away from toxins
             targetY -= gradient.y * 100;
+            hasTarget = true;
+        }
+        
+        // Move toward higher oxygen if current oxygen is low
+        const localO2 = this.environment.getFieldValue(this.environment.oxygen, this.x, this.y);
+        if (localO2 < 0.35) {
+            const o2Grad = {
+                x: this.environment.getFieldValue(this.environment.oxygen, this.x + 10, this.y) - localO2,
+                y: this.environment.getFieldValue(this.environment.oxygen, this.x, this.y + 10) - localO2
+            };
+            targetX += o2Grad.x * 80;
+            targetY += o2Grad.y * 80;
             hasTarget = true;
         }
         

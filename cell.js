@@ -152,6 +152,20 @@ export class Cell {
         const worldX = orgX + this.relX;
         const worldY = orgY + this.relY;
         
+        // Cells slightly reposition locally toward richer oxygen when local O2 is low
+        if (environment) {
+            const localO2 = environment.getFieldValue(environment.oxygen, worldX, worldY);
+            if (localO2 < 0.35) {
+                const right = environment.getFieldValue(environment.oxygen, worldX + 6, worldY);
+                const down = environment.getFieldValue(environment.oxygen, worldX, worldY + 6);
+                const gradX = right - localO2;
+                const gradY = down - localO2;
+                // small local displacement toward higher oxygen (kept subtle)
+                this.relX += Math.sign(gradX) * Math.min(1.0, Math.abs(gradX)) * 0.6 * (dt || 1);
+                this.relY += Math.sign(gradY) * Math.min(1.0, Math.abs(gradY)) * 0.6 * (dt || 1);
+            }
+        }
+        
         // NEW: Cell-cell interactions
         this.cellCellInteractions(dt, organism);
         
