@@ -83,6 +83,8 @@ export class Cell {
         this.apoptoticSignals = 0; // When high enough, triggers apoptosis
         this.isApoptotic = false;
         this.isDead = false; // NEW: persistent dead cell flag
+        this.age = 0; // NEW: per-cell age (seconds)
+        this.apoptosisType = null; // NEW: 'old_age' or null
         
         // NEW: Cell-cell interaction properties
         this.adhesionStrength = 0.8; // How well this cell sticks to others (cadherins)
@@ -142,6 +144,7 @@ export class Cell {
     update(dt, environment, orgX, orgY, organism) {
         // Store reference to organism for event logging
         this.organism = organism;
+        this.age += dt; // NEW: accumulate cell age
         
         if (this.isApoptotic) {
             this.executeApoptosis(dt);
@@ -522,7 +525,8 @@ export class Cell {
             this.signalingMolecules += 2 * dt;
         } else if (this.isApoptotic || this.oxidativeDamage > 40) {
             // Stressed/dying cells release danger signals
-            this.signalingMolecules += 5 * dt; // Strong signal
+            const danger = this.apoptosisType === 'old_age' ? 1.2 : 5; // NEW: reduced signaling for old-age apoptosis
+            this.signalingMolecules += danger * dt;
         }
         
         // NEW: Differentiated cells release specialized signals
@@ -1215,6 +1219,14 @@ export class Cell {
             
             // Eventually trigger apoptosis
             this.apoptoticSignals += 0.1;
+            
+            // NEW: allow graceful old-age apoptosis without harming organism
+            if (!this.isApoptotic && (this.telomereLength < 8 || this.divisionCount >= this.hayflickLimit) && this.age > 90) {
+                if (Math.random() < 0.004) { // low chance per tick
+                    this.isApoptotic = true;
+                    this.apoptosisType = 'old_age';
+                }
+            }
         }
     }
     
@@ -1285,6 +1297,7 @@ export class Cell {
             // Freeze metabolic activity
             this.atp = 0;
             this.glucose = 0;
+            this.apoptosisType = null; // NEW: clear type on completion
         }
     }
 }

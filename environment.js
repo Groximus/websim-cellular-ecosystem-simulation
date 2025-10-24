@@ -204,11 +204,13 @@ export class Environment {
             signalingMolecules: cell.signalingMolecules
         }));
         
+        const avgAge = organism.cells.reduce((s, c) => s + c.age, 0) / Math.max(1, organism.cells.length); // NEW
+        
         const obituary = {
             name: organism.name,
             type: organism.type,
             generation: organism.generation,
-            age: organism.age,
+            age: avgAge, // NEW: record average cell age
             position: { x: organism.x, y: organism.y },
             velocity: { vx: organism.vx, vy: organism.vy },
             finalEnergy: organism.energy,
@@ -260,7 +262,8 @@ export class Environment {
     // NEW: Determine likely cause of death
     determineDeathCause(organism) {
         if (organism.energy <= 0) return 'Starvation';
-        if (organism.age >= organism.genome.lifespan) return 'Old Age';
+        const avgAge = organism.cells.reduce((s, c) => s + c.age, 0) / Math.max(1, organism.cells.length); // NEW
+        if (avgAge >= organism.genome.lifespan) return 'Old Age';
         
         const avgMembraneIntegrity = organism.cells.reduce((sum, c) => sum + c.membraneIntegrity, 0) / organism.cells.length;
         if (avgMembraneIntegrity < 0.2) return 'Membrane Failure';

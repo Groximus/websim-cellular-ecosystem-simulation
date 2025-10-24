@@ -152,7 +152,7 @@ export class Organism {
     update(dt) {
         if (this.isDead) return;
         
-        this.age += dt;
+        // this.age += dt; // remove direct age accumulation, age is derived from cells now
         this.timeSinceLastDivision += dt;
         this.huntingCooldown = Math.max(0, this.huntingCooldown - dt);
         
@@ -947,8 +947,9 @@ export class Organism {
             this.isDead = true;
         }
         
-        // Maximum age based on genome
-        if (this.age > this.genome.lifespan) {
+        // Maximum age based on genome (use average cell age)
+        const avgAge = this.cells.reduce((s, c) => s + c.age, 0) / Math.max(1, this.cells.length); // NEW
+        if (avgAge > this.genome.lifespan) {
             this.isDead = true;
         }
         
@@ -1207,13 +1208,14 @@ export class Organism {
         const avgTelomere = this.cells.reduce((sum, c) => sum + c.telomereLength, 0) / this.cells.length;
         const avgDNADamage = this.cells.reduce((sum, c) => sum + c.dnaDamage, 0) / this.cells.length;
         const senescentCells = this.cells.filter(c => c.isSenescent).length;
+        const avgAge = this.cells.reduce((sum, c) => sum + c.age, 0) / Math.max(1, this.cells.length); // NEW
         
         return {
             type: this.type,
             cells: this.cells.length,
             energy: this.energy.toFixed(1),
             reserves: this.energyReserves.toFixed(1),
-            age: this.age.toFixed(1),
+            age: avgAge.toFixed(1), // NEW: organism age = average cell age
             generation: this.generation,
             radius: this.radius.toFixed(1),
             mass: this.mass.toFixed(2),
