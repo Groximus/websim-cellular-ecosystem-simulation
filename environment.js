@@ -627,13 +627,13 @@ export class Environment {
         // NEW: try to select an individual cell first
         this.selectedCell = null;
         this.selectedOrganism = null;
-        let closestCell = null, closestOrg = null, closestDist = Infinity;
+        let closestCell = null, closestOrg = null, minCellDist = Infinity;
         for (const organism of this.organisms) {
             for (const cell of organism.cells) {
                 const cx = organism.x + cell.relX, cy = organism.y + cell.relY;
                 const d = Math.hypot(cx - x, cy - y);
-                if (d < cell.radius && d < closestDist) {
-                    closestDist = d; closestCell = cell; closestOrg = organism;
+                if (d < cell.radius && d < minCellDist) {
+                    minCellDist = d; closestCell = cell; closestOrg = organism;
                 }
             }
         }
@@ -645,7 +645,7 @@ export class Environment {
         
         // Find organism at click position - improved to select whole organism
         let closest = null;
-        let closestDist = Infinity;
+        let orgClosestDist = Infinity;
         
         for (const organism of this.organisms) {
             // For multicellular organisms, check if click is within organism boundary
@@ -660,9 +660,9 @@ export class Environment {
                 const distToOrganism = Math.hypot(organism.x - x, organism.y - y);
                 
                 // If click is within organism boundary
-                if (distToOrganism < maxDist * 1.2 && distToOrganism < closestDist) {
+                if (distToOrganism < maxDist * 1.2 && distToOrganism < orgClosestDist) {
                     closest = organism;
-                    closestDist = distToOrganism;
+                    orgClosestDist = distToOrganism;
                 }
             } else {
                 // Single cell - check direct hit
@@ -671,9 +671,9 @@ export class Environment {
                     const cellY = organism.y + cell.relY;
                     const dist = Math.hypot(cellX - x, cellY - y);
                     
-                    if (dist < cell.radius && dist < closestDist) {
+                    if (dist < cell.radius && dist < orgClosestDist) {
                         closest = organism;
-                        closestDist = dist;
+                        orgClosestDist = dist;
                         break;
                     }
                 }
