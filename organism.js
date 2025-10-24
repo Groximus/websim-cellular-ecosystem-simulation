@@ -74,10 +74,10 @@ export class Organism {
         this.environment = null;
         
         // NEW: Combat strength bonus for heterotrophs (stronger mechanical force)
-        this.combatStrength = this.type === 'heterotrophic' ? 0.85 : 1.0;
+        this.combatStrength = this.type === 'heterotrophic' ? 1.25 : 1.0;
         // Faster division cadence for heterotrophs
         if (this.type === 'heterotrophic') {
-            this.cellDivisionCooldown = 4.5; // require more time between divisions (nerf)
+            this.cellDivisionCooldown = 4.0; // slightly faster division cadence (buff)
         }
         // Slower division cadence for decomposers
         if (this.type === 'decomposer') {
@@ -95,7 +95,7 @@ export class Organism {
             // Slightly lower reproduction threshold for decomposers (they reproduce with less energy)
             reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 330 : 340), // higher threshold slows division
             // Buff heterotroph base maxSpeed substantially so they move faster
-            maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 18 + Math.random() * 4 : 55 + Math.random() * 12),
+            maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 34 + Math.random() * 8 : 55 + Math.random() * 12),
             nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 1.4 : 0.75), // better uptake/use
             mutationRate: 0.05,
             lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 300), // more sustainable
@@ -626,7 +626,7 @@ export class Organism {
         // Active transport of glucose across membrane
         
         // Photosynthetic are more nutrient hungry; heterotrophs less
-        const uptakeMultiplier = this.type === 'photosynthetic' ? 2.2 : (this.type === 'heterotrophic' ? 0.8 : 1.0);
+        const uptakeMultiplier = this.type === 'photosynthetic' ? 2.2 : (this.type === 'heterotrophic' ? 0.9 : 1.0);
         const nutrients = this.environment.getFieldValue(
             this.environment.nutrients,
             this.x, this.y
@@ -643,7 +643,7 @@ export class Organism {
                 -consumed
             );
             
-            this.energy += consumed * (this.type === 'heterotrophic' ? 5.0 : 4.2) * this.genome.nutrientEfficiency;
+            this.energy += consumed * (this.type === 'heterotrophic' ? 5.5 : 4.2) * this.genome.nutrientEfficiency;
             
             // NEW: Create consumption particle effects
             if (this.environment.renderer && consumed > 0.5 && Math.random() < 0.2) {
@@ -716,9 +716,9 @@ export class Organism {
     // NEW: Heterotrophic attack siphon vs photosynthetic prey
     attackPrey(prey, dt) {
         if (!prey || prey.isDead) return;
-        const damagePerCell = 0.009 * this.combatStrength; // nerfed damage
-        const stressPerCell = 0.4 * this.combatStrength;   // nerfed stress
-        const siphonEnergy = 2.5 * this.combatStrength;    // nerfed siphon
+        const damagePerCell = 0.022 * this.combatStrength; // slight damage buff
+        const stressPerCell = 0.8 * this.combatStrength;   // unchanged stress
+        const siphonEnergy = 6.5 * this.combatStrength;    // slight siphon buff
         
         // Damage a subset of prey cells (up to 6 random)
         const targetCount = Math.min(4, prey.cells.length);
@@ -795,7 +795,7 @@ export class Organism {
             );
             
             // Gain energy (ATP) - aerobic is efficient
-            this.energy += oxygenUsed * 3;
+            this.energy += oxygenUsed * (this.type === 'heterotrophic' ? 3.3 : 3);
         }
     }
     
