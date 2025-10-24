@@ -181,7 +181,14 @@ export class Organism {
     getEnergyDivisionBoost() {
         if (this.type !== 'heterotrophic' || this.energy <= 500) return 1;
         const excess = this.energy - 500;
-        return 1 + Math.min(1.0, Math.pow(excess / 500, 0.6) * 0.8);
+        return 1 + Math.min(2.0, Math.pow(excess / 400, 0.8) * 1.5);
+    }
+    
+    // NEW: Effective max speed with high-energy boost for heterotrophs
+    getEffectiveMaxSpeed() {
+        const base = this.genome.maxSpeed;
+        const boost = this.type === 'heterotrophic' ? Math.min(2.5, this.getEnergyDivisionBoost()) : 1;
+        return base * boost;
     }
     
     update(dt) {
@@ -831,7 +838,7 @@ export class Organism {
         
         // Speed limit based on genome, scaled so smaller organisms are relatively faster
         const sizeFactor = 1 + (5 / Math.max(1, this.radius)); // smaller radius -> larger factor
-        const maxSpeed = this.genome.maxSpeed * Math.min(3, sizeFactor);
+        const maxSpeed = this.getEffectiveMaxSpeed() * Math.min(3, sizeFactor);
         const speed = Math.hypot(this.vx, this.vy);
         if (speed > maxSpeed) {
             this.vx = (this.vx / speed) * maxSpeed;
@@ -895,8 +902,8 @@ export class Organism {
     attemptCellDivision() {
         if (this.cells.length >= this.genome.maxCells) return;
         const boost = this.getEnergyDivisionBoost();
-        const effThreshold = this.genome.cellDivisionThreshold / Math.pow(boost, 0.8);
-        const effCooldown = this.cellDivisionCooldown / boost;
+        const effThreshold = this.genome.cellDivisionThreshold / Math.pow(boost, this.type === 'heterotrophic' ? 1.2 : 0.8);
+        const effCooldown = this.cellDivisionCooldown / (this.type === 'heterotrophic' ? (boost * 1.1) : boost);
         if (this.energy < effThreshold) return;
         if (this.timeSinceLastDivision < effCooldown) return;
         
@@ -1013,12 +1020,16 @@ export class Organism {
     }
     
     checkReproduction() {
-        // Heterotrophics require more cells to divide into a new organism
-        if (this.type === 'heterotrophic' && this.cells.length < 15) return;
         const boost = this.getEnergyDivisionBoost();
-        const effReproThresh = this.reproductionThreshold / Math.pow(boost, 0.7);
-        if (this.energy > effReproThresh) {
-            this.reproduce();
+        // Allow heterotrophs to reproduce at very high energy even if many cells are apoptotic or count is low
+        if (this.type === 'heterotrophic') {
+            const effReproThresh = this.reproductionThreshold / Math.pow(boost, 1.0);
+            if (this.energy > 600) return this.reproduce();
+            if (this.cells.length < 15) return;
+            if (this.energy > effReproThresh) return this.reproduce();
+        } else {
+            const effReproThresh = this.reproductionThreshold / Math.pow(boost, 0.7);
+            if (this.energy > effReproThresh) this.reproduce();
         }
     }
     
@@ -1132,6 +1143,11 @@ export class Organism {
         if (!this.environment) return;
         
         const chemotaxisStrength = 50;
+        // High energy boosts heterotroph combat while moving
+        if (this.type === 'heterotrophic') {
+            const b = this.getEnergyDivisionBoost();
+            this.combatStrength = 3.5 * Math.min(2.5, b);
+        }
         let targetX = 0;
         let targetY = 0;
         let hasTarget = false;
@@ -1220,7 +1236,7 @@ export class Organism {
         
         // Speed limit scaled by organism size so smaller organisms are faster
         const sizeFactor = 1 + (5 / Math.max(1, this.radius));
-        const maxSpeed = this.genome.maxSpeed * Math.min(3, sizeFactor);
+        const maxSpeed = this.getEffectiveMaxSpeed() * Math.min(3, sizeFactor);
         const speed = Math.hypot(this.vx, this.vy);
         if (speed > maxSpeed) {
             this.vx = (this.vx / speed) * maxSpeed;
