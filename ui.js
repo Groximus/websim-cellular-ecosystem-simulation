@@ -355,11 +355,11 @@ export class UI {
                 </div>
                 <div class="obituary-stat">
                     <div class="obituary-stat-label">Final Mass</div>
-                    <div class="obituary-stat-value">${obituary.stats.finalMass.toFixed(3)}</div>
+                    <div class="obituary-stat-value">${((obituary.stats.finalMass ?? 0)).toFixed(3)}</div>
                 </div>
                 <div class="obituary-stat">
                     <div class="obituary-stat-label">Time Since Division</div>
-                    <div class="obituary-stat-value">${obituary.stats.timeSinceLastDivision.toFixed(1)}s</div>
+                    <div class="obituary-stat-value">${((obituary.stats.timeSinceLastDivision ?? 0)).toFixed(1)}s</div>
                 </div>
             </div>
             
