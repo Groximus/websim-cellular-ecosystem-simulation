@@ -223,6 +223,7 @@ export class UI {
         const html = `
             <div><strong>Name:</strong> ${organism.name}</div>
             <div><strong>Type:</strong> ${info.type}</div>
+            <div><strong>Avg Hunger:</strong> ${ (parseFloat(info.avgHunger) * 100).toFixed(0) }%</div>
             <div><strong>Cells:</strong> ${info.cells} ${info.senescent > 0 ? `(${info.senescent} senescent)` : ''}</div>
             <div><strong>Energy:</strong> ${info.energy} ATP</div>
             <div><strong>Reserves:</strong> ${info.reserves}</div>
