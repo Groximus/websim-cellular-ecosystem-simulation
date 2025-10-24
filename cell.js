@@ -211,11 +211,11 @@ export class Cell {
         
         // Hunger malus (stronger for photosynthetic cells when underfed)
         if (this.hunger > 0.3) {
-            const k = (this.type === 'photosynthetic' ? 1.0 : 0.5) * (this.hunger - 0.3);
-            this.misfoldedProteins += 3.0 * k * dt;
-            this.dnaDamage += 1.5 * k * dt;
-            this.membraneIntegrity -= 0.01 * k * dt;
-            this.metabolicEfficiency = Math.max(0.4, this.metabolicEfficiency - 0.02 * k * dt);
+            const k = (this.type === 'photosynthetic' ? 1.4 : 0.9) * (this.hunger - 0.3);
+            this.misfoldedProteins += 5.0 * k * dt;
+            this.dnaDamage += 3.0 * k * dt;
+            this.membraneIntegrity -= 0.02 * k * dt;
+            this.metabolicEfficiency = Math.max(0.3, this.metabolicEfficiency - 0.05 * k * dt);
         }
         
         // NEW: ROS production and damage
