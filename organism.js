@@ -120,6 +120,7 @@ export class Organism {
     
     createInitialCell() {
         const cell = new Cell(0, 0, this.type);
+        cell.age = 0; // ensure new cell age starts at 0
         this.cells.push(cell);
         
         // Give initial cell more ATP to jumpstart growth
@@ -826,6 +827,7 @@ export class Organism {
             dividingCell.relY + Math.sin(angle) * distance,
             this.type
         );
+        newCell.age = 0; // ensure new cell age starts at 0
         
         // New cell inherits some properties
         newCell.atp = dividingCell.atp * 0.5;
