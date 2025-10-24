@@ -34,9 +34,9 @@ export class Organism {
         
         // NEW: Hunting behavior for heterotrophs
         this.huntingTarget = null;
-        this.huntingCooldown = 0;
+        this.huntingCooldown = 10;
         // NEW: Retarget timer and previous target tracking
-        this.retargetTimer = 30; // fixed 30 seconds
+        this.retargetTimer = 5000; // fixed 30 seconds
         this.previousTargetId = null;
         
         // NEW: Symbiotic relationships
