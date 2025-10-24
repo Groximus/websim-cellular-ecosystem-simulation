@@ -71,7 +71,11 @@ export class Organism {
         this.environment = null;
         
         // NEW: Combat strength bonus for heterotrophs (stronger mechanical force)
-        this.combatStrength = this.type === 'heterotrophic' ? 2.0 : 1.0;
+        this.combatStrength = this.type === 'heterotrophic' ? 2.5 : 1.0;
+        // Faster division cadence for heterotrophs
+        if (this.type === 'heterotrophic') {
+            this.cellDivisionCooldown = 3.5;
+        }
         
         this.updatePhysicalProperties();
     }
@@ -79,14 +83,14 @@ export class Organism {
     createGenome() {
         // IMPROVEMENT: Genetic traits that can be inherited and mutated
         const baseGenome = {
-            metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.5 : 1.2),
-            reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 320 : 240),
-            maxSpeed: this.type === 'decomposer' ? 25 : (45 + Math.random() * 10),
-            nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 0.95 : 0.6),
+            metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.5 : 1.1), // lower cost for heterotrophs
+            reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 320 : 220), // easier to reproduce
+            maxSpeed: this.type === 'decomposer' ? 25 : (55 + Math.random() * 12), // quicker heterotrophs
+            nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 0.95 : 0.75), // better uptake/use
             mutationRate: 0.05,
-            lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 250),
-            maxCells: this.type === 'decomposer' ? 3 : (5 + Math.floor(Math.random() * 8)),
-            cellDivisionThreshold: this.type === 'photosynthetic' ? 85 : (this.type === 'decomposer' ? 58 : (32)) // heterotrophs require even less energy to divide
+            lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 300), // more sustainable
+            maxCells: this.type === 'decomposer' ? 3 : (7 + Math.floor(Math.random() * 10)), // larger heterotroph colonies
+            cellDivisionThreshold: this.type === 'photosynthetic' ? 85 : (this.type === 'decomposer' ? 58 : (28)) // divide more easily
         };
         
         return baseGenome;
@@ -544,7 +548,7 @@ export class Organism {
         );
         
         if (nutrients > 0.1) {
-            const uptakeRate = 1.3 * dt * this.cells.length; // Increased from 1.0 to 1.3
+            const uptakeRate = 1.7 * dt * this.cells.length; // Increased from 1.0 to 1.3
             const consumed = Math.min(nutrients, uptakeRate);
             
             this.environment.modifyFieldValue(
@@ -553,7 +557,7 @@ export class Organism {
                 -consumed
             );
             
-            this.energy += consumed * 3.5; // Increased from 3 to 3.5
+            this.energy += consumed * (this.type === 'heterotrophic' ? 5.0 : 4.2) * this.genome.nutrientEfficiency;
         }
         
         // NEW: Actively consume nearby dead cells from other organisms
@@ -595,13 +599,14 @@ export class Organism {
     consumeNutrients(dt, tempFactor = 1) {
         // Active transport of glucose across membrane
         
+        const heteroBonus = this.type === 'heterotrophic' ? 1.25 : 1.0;
         const nutrients = this.environment.getFieldValue(
             this.environment.nutrients,
             this.x, this.y
         );
         
         if (nutrients > 0.1) {
-            const uptakeRate = 1.5 * dt * this.cells.length * this.genome.nutrientEfficiency * tempFactor; // Reduced from 2.0 to 1.5
+            const uptakeRate = 1.7 * heteroBonus * dt * this.cells.length * this.genome.nutrientEfficiency * tempFactor;
             const consumed = Math.min(nutrients, uptakeRate);
             
             // Consume nutrients from environment
@@ -611,7 +616,7 @@ export class Organism {
                 -consumed
             );
             
-            this.energy += consumed * 4 * this.genome.nutrientEfficiency; // Reduced from 5 to 4
+            this.energy += consumed * (this.type === 'heterotrophic' ? 5.0 : 4.2) * this.genome.nutrientEfficiency;
             
             // NEW: Create consumption particle effects
             if (this.environment.renderer && consumed > 0.5 && Math.random() < 0.2) {
@@ -636,7 +641,7 @@ export class Organism {
         }
         
         // NEW: Enhanced predation with hunting behavior
-        if (this.huntingTarget && !this.huntingTarget.isDead) {
+        if (this.hhuntingTarget && !this.huntingTarget.isDead) {
             const dist = Math.hypot(this.huntingTarget.x - this.x, this.huntingTarget.y - this.y);
             if (dist < this.radius + this.huntingTarget.radius) {
                 // Successful hunt
@@ -676,9 +681,9 @@ export class Organism {
     // NEW: Heterotrophic attack siphon vs photosynthetic prey
     attackPrey(prey, dt) {
         if (!prey || prey.isDead) return;
-        const damagePerCell = 0.015 * this.combatStrength; // membrane damage per tick
-        const stressPerCell = 0.8 * this.combatStrength;
-        const siphonEnergy = 6 * this.combatStrength;
+        const damagePerCell = 0.02 * this.combatStrength; // stronger impact
+        const stressPerCell = 1.0 * this.combatStrength;
+        const siphonEnergy = 8 * this.combatStrength; // better energy siphon
         
         // Damage a subset of prey cells (up to 4 random)
         const targetCount = Math.min(4, prey.cells.length);
@@ -692,8 +697,8 @@ export class Organism {
         
         // Gain nutrients and bolster useful stats when prey is photosynthetic
         const typeBonus = prey.type === 'photosynthetic' ? 1.3 : 1.0;
-        this.energy += siphonEnergy * typeBonus * dt;
-        this.energyReserves = Math.min(this.maxEnergyReserves, this.energyReserves + (siphonEnergy * 0.6 * dt));
+        this.energy += siphonEnergy * typeBonus * 1.15 * dt;
+        this.energyReserves = Math.min(this.maxEnergyReserves, this.energyReserves + (siphonEnergy * 0.7 * dt));
         
         // Bolster resilience stats
         for (const cell of this.cells) {
@@ -1005,7 +1010,8 @@ export class Organism {
         
         // IMPROVEMENT: Check for cell membrane rupture
         // Consider organism dead only when no viable (non-dead) cells remain
-        const hasViableCell = this.cells.some(c => !c.isDead && c.membraneIntegrity > 0.1);
+        const viabilityThreshold = (this.type === 'heterotrophic') ? 0.05 : 0.1;
+        const hasViableCell = this.cells.some(c => !c.isDead && c.membraneIntegrity > viabilityThreshold);
         if (!hasViableCell) {
             this.isDead = true;
         }

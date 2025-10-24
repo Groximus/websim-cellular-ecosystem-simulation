@@ -118,8 +118,8 @@ export class Cell {
         this.heatShockProteins = 20; // Protective proteins (HSPs)
         this.stressResistance = 1.0; // Multiplier for stress tolerance
         // NEW: Sensitivity multipliers (heterotrophs take half damage from age/misfold/DNA damage)
-        this.damageSensitivity = this.type === 'heterotrophic' ? 0.5 : 1.0;
-        this.ageSensitivity = this.type === 'heterotrophic' ? 0.5 : 1.0;
+        this.damageSensitivity = this.type === 'heterotrophic' ? 0.4 : 1.0;
+        this.ageSensitivity = this.type === 'heterotrophic' ? 0.4 : 1.0;
         
         // NEW: Cell differentiation state
         this.differentiationLevel = 0; // 0 = stem-like, 1 = fully differentiated
@@ -127,13 +127,13 @@ export class Cell {
         
         // Type-specific resilience boosts for heterotrophs
         if (this.type === 'heterotrophic') {
-            this.antioxidants = Math.min(70, this.antioxidants + 15);
-            this.proteasomeActivity = Math.min(1.2, this.proteasomeActivity + 0.15);
-            this.chaperoneProteins = Math.min(100, this.chaperoneProteins + 10);
-            this.adhesionStrength = Math.min(1.0, this.adhesionStrength + 0.1);
-            this.stressResistance = 1.5;
-            // Slightly better membrane maintenance baseline
-            this.membraneIntegrity = Math.min(1.0, this.membraneIntegrity + 0.05);
+            this.antioxidants = Math.min(80, this.antioxidants + 20);
+            this.proteasomeActivity = Math.min(1.3, this.proteasomeActivity + 0.2);
+            this.chaperoneProteins = Math.min(100, this.chaperoneProteins + 12);
+            this.adhesionStrength = Math.min(1.0, this.adhesionStrength + 0.15);
+            this.stressResistance = 1.8;
+            // Better membrane baseline
+            this.membraneIntegrity = Math.min(1.0, this.membraneIntegrity + 0.1);
         }
         
         // FUTURE IMPROVEMENT: Stem cell markers and pluripotency factors
@@ -524,7 +524,7 @@ export class Cell {
                 // Share ATP through gap junctions
                 // Rate depends on concentration gradient and gap junction permeability
                 const atpGradient = this.atp - otherCell.atp;
-                const gapJunctionPermeability = 0.1; // Fraction that can pass per second
+                const gapJunctionPermeability = (this.type === 'heterotrophic' || otherCell.type === 'heterotrophic') ? 0.14 : 0.1; // better coupling for heterotrophs
                 const flux = atpGradient * gapJunctionPermeability * dt;
                 
                 this.atp -= flux;
@@ -601,8 +601,9 @@ export class Cell {
         
         // Growth signals promote cell cycle and ATP production
         if (totalGrowthSignal > 1) {
-            this.cyclinsLevel += totalGrowthSignal * 0.01 * dt;
-            this.atp += totalGrowthSignal * 0.5 * dt;
+            const growthBoost = (this.type === 'heterotrophic') ? 1.25 : 1.0;
+            this.cyclinsLevel += totalGrowthSignal * 0.01 * growthBoost * dt;
+            this.atp += totalGrowthSignal * 0.5 * growthBoost * dt;
         }
         
         // Stress signals trigger defensive responses
@@ -680,8 +681,8 @@ export class Cell {
             if (this.atp < 20) {
                 this.adhesionStrength -= 0.01 * dt;
             } else if (this.adhesionStrength < 0.8) {
-                // Restore adhesion with ATP
-                this.adhesionStrength += 0.02 * dt;
+                // Restore adhesion with ATP (faster for heterotrophs)
+                this.adhesionStrength += (this.type === 'heterotrophic' ? 0.03 : 0.02) * dt;
                 this.atp -= 0.2 * dt;
             }
             
@@ -695,7 +696,7 @@ export class Cell {
             // Pumps fail without ATP - gradients collapse (slower depolarization)
             this.intracellularNa += 2 * dt;
             this.intracellularK -= 2 * dt;
-            this.membranePotential += 12 * dt; // reduced from 25 to make mV harder to decrease
+            this.membranePotential += (this.type === 'heterotrophic' ? 9 : 12) * dt; // even slower depolarization for heterotrophs
         } else {
             // Na+/K+ ATPase: 3 Na+ out, 2 K+ in, 1 ATP consumed
             const pumpRate = 5 * dt * this.membraneIntegrity;
@@ -711,10 +712,11 @@ export class Cell {
             const gradientQuality = (140 - this.intracellularNa) / 140;
             this.membranePotential = -64 * gradientQuality;
             // Strong depolarization from damage/misfolding/stress/oxidative damage
-            const depolFromDamage = ((this.misfoldedProteins * 0.03 * this.damageSensitivity)
+            const depolScale = this.type === 'heterotrophic' ? 0.7 : 1.0;
+            const depolFromDamage = (((this.misfoldedProteins * 0.03 * this.damageSensitivity)
                                     + (this.dnaDamage * 0.5 * this.damageSensitivity)
                                     + this.stressLevel * 0.06
-                                    + this.oxidativeDamage * 0.02) * dt;
+                                    + this.oxidativeDamage * 0.02) * depolScale) * dt;
             this.membranePotential += depolFromDamage;
         }
         // Clamp values
@@ -888,6 +890,9 @@ export class Cell {
         // Enhanced repair: depends on ATP, antioxidants, heat shock proteins and local ECM
         // Base repair rate
         let repairRate = 0.01; // per second base
+        if (this.type === 'heterotrophic') {
+            repairRate += 0.008; // bonus baseline repair
+        }
         // Antioxidants help repair machinery availability
         repairRate += Math.min(0.02, this.antioxidants * 0.0004);
         // Heat shock proteins (chaperones) accelerate membrane repair machinery
@@ -926,8 +931,8 @@ export class Cell {
         }
         // IMPROVEMENT: Membrane rupture causes rapid ATP loss
         if (this.membraneIntegrity < 0.2) {
-            this.atp -= 10 * dt; // Rapid ATP leakage through damaged membrane
-            this.apoptoticSignals += 5 * dt; // Severe damage triggers apoptosis
+            this.atp -= (this.type === 'heterotrophic' ? 7 : 10) * dt; // less leakage for heterotrophs
+            this.apoptoticSignals += (this.type === 'heterotrophic' ? 3.5 : 5) * dt; // reduced trigger
         }
     }
     
@@ -965,7 +970,7 @@ export class Cell {
         const orgAge = this.organism ? (this.organism.cells.reduce((s, c) => s + c.age, 0) / Math.max(1, this.organism.cells.length)) : this.age;
         const ageSlow = 1 - Math.min(0.5, orgAge / 200);
         const damageSlow = 1 - Math.min(0.5, (this.misfoldedProteins * 0.02 + this.dnaDamage * 0.03));
-        const typeSlow = (this.organism && this.organism.type === 'photosynthetic') ? 0.8 : (this.organism && this.organism.type === 'heterotrophic' ? 1.15 : 1.0);
+        const typeSlow = (this.organism && this.organism.type === 'photosynthetic') ? 0.8 : (this.organism && this.organism.type === 'heterotrophic' ? 1.3 : 1.0);
         let reproductionModifier = Math.max(0.2, ageSlow * damageSlow * typeSlow);
         if (this.organism?.type === 'photosynthetic' && this.age > 50 && this.misfoldedProteins > 200 && this.dnaDamage > 10) {
             reproductionModifier *= 0.5; // strong slowdown under specified conditions
@@ -981,7 +986,7 @@ export class Cell {
                 this.cycleProgress += dt * 0.03 * reproductionModifier; // Faster progression
                 
                 // G1 checkpoint: check for sufficient size and nutrients (very lenient)
-                if (this.cycleProgress > 1.0 && this.atp > 40 && this.cyclinsLevel > (this.organism?.type === 'heterotrophic' ? 0.2 : 0.25)) { // heterotrophs need slightly lower cyclin threshold
+                if (this.cycleProgress > 1.0 && this.atp > 38 && this.cyclinsLevel > (this.organism?.type === 'heterotrophic' ? 0.15 : 0.25)) { // heterotrophs need lower cyclin threshold
                     this.cyclePhase = 'S';
                     this.cycleProgress = 0;
                 }
@@ -1009,7 +1014,7 @@ export class Cell {
                 // G2 checkpoint: check for DNA damage (more lenient)
                 const hasSignificantDamage = this.oxidativeDamage > 40 || this.membraneIntegrity < 0.25; // More tolerant
                 
-                if (this.cycleProgress > 1.0 && !hasSignificantDamage && this.cyclinsLevel > (this.organism?.type === 'heterotrophic' ? 0.55 : 0.6)) { // heterotrophs slightly more lenient
+                if (this.cycleProgress > 1.0 && !hasSignificantDamage && this.cyclinsLevel > (this.organism?.type === 'heterotrophic' ? 0.5 : 0.6)) { // heterotrophs slightly more lenient
                     this.cyclePhase = 'M';
                     this.cycleProgress = 0;
                 } else if (hasSignificantDamage) {
@@ -1061,7 +1066,7 @@ export class Cell {
         const ageingRate = (100 - this.telomereLength) * 0.0005 * dt;
         this.damagedOrganelles += ageingRate;
         // Protein homeostasis declines with age
-        this.proteasomeActivity = Math.max(0.3, 1.0 - (100 - this.telomereLength) * 0.005);
+        this.proteasomeActivity = Math.max(0.25, 1.0 - (100 - this.telomereLength) * 0.005);
         this.telomereLength = Math.max(0, this.telomereLength);
         // Age-driven MV rise: older cells depolarize progressively (slightly stronger)
         const ageMV = Math.min(1, this.age / 100);
@@ -1072,7 +1077,7 @@ export class Cell {
         this.metabolicEfficiency = Math.max(0.4, this.metabolicEfficiency - (0.01 * ageFactor * this.ageSensitivity) * dt);
         this.stressLevel += (1.5 * ageFactor * this.ageSensitivity) * dt;
         this.rosLevel += (0.4 * ageFactor * this.ageSensitivity) * dt;
-        this.proteasomeActivity = Math.max(0.25, this.proteasomeActivity - (0.01 * ageFactor * this.ageSensitivity) * dt);
+        this.proteasomeActivity = Math.max(0.2, this.proteasomeActivity - (0.01 * ageFactor * this.ageSensitivity) * dt);
         // NEW: Accelerated decline after 100s — critical survival stats decay fast
         if (this.age >= 100) {
             const accel = Math.min(2, 0.5 + (this.age - 100) * 0.02), k = accel * dt;
@@ -1246,14 +1251,17 @@ export class Cell {
         // 2. Severe membrane damage
         // 3. Accumulated apoptotic signals
         // 4. Low ATP for extended period (cellular stress)
-        if (this.oxidativeDamage > 50 || 
-            this.membraneIntegrity < 0.15 || 
-            this.apoptoticSignals > 100) {
+        const oxThresh = (this.type === 'heterotrophic') ? 60 : 50;
+        const memThresh = (this.type === 'heterotrophic') ? 0.12 : 0.15;
+        const apoThresh = (this.type === 'heterotrophic') ? 130 : 100;
+        if (this.oxidativeDamage > oxThresh || 
+            this.membraneIntegrity < memThresh || 
+            this.apoptoticSignals > apoThresh) {
             this.isApoptotic = true;
             // Only log apoptosis for cells in large multicellular organisms (significant event)
             if (this.organism && this.organism.environment && this.organism.cells.length >= 8) {
-                const reason = this.oxidativeDamage > 50 ? 'oxidative damage' :
-                             this.membraneIntegrity < 0.15 ? 'membrane failure' :
+                const reason = this.oxidativeDamage > oxThresh ? 'oxidative damage' :
+                             this.membraneIntegrity < memThresh ? 'membrane failure' :
                              'accumulated stress';
                 this.organism.environment.logEvent('apoptosis', `Cell apoptosis in ${this.organism.cells.length}-cell organism (${reason})`);
             }
