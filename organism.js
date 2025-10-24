@@ -867,11 +867,6 @@ export class Organism {
         if (this.cells.length >= this.genome.maxCells) return;
         if (this.energy < this.genome.cellDivisionThreshold) return;
         if (this.timeSinceLastDivision < this.cellDivisionCooldown) return;
-        // Heterotrophics must have enough energy to cover division cost and still keep >=200 energy afterward
-        const heteroDivisionCost = 200;
-        if (this.type === 'heterotrophic') {
-            if (this.energy < heteroDivisionCost + 200) return;
-        }
         
         // Find a cell ready for division (more lenient conditions)
         let dividingCell = null;
@@ -900,10 +895,8 @@ export class Organism {
             this.environment.logEvent('multicellular', `${this.type} forming multicellular organism`);
         }
         
-        // Cell division costs energy (heterotrophics: 200, others: 25)
-        const divisionCost = this.type === 'heterotrophic' ? heteroDivisionCost : 25;
-        // Final guard to ensure post-spend energy >= 200 for heterotrophics
-        if (this.type === 'heterotrophic' && (this.energy - divisionCost) < 200) return;
+        // Cell division costs energy (reduced cost)
+        const divisionCost = 25;
         this.energy -= divisionCost;
         
         // Create new cell adjacent to dividing cell
@@ -989,20 +982,15 @@ export class Organism {
     
     checkReproduction() {
         // Heterotrophics require more cells to divide into a new organism
-        if (this.type === 'heterotrophic' && this.cells.length < 8) return; // lowered requirement
-        // Make heterotrophs need slightly less energy to reproduce
-        const energyThreshold = this.type === 'heterotrophic' ? this.reproductionThreshold * 0.85 : this.reproductionThreshold;
-        // Additionally, heterotrophics must retain >=200 energy after reproduction cost
-        const canAffordPostReserve = this.type !== 'heterotrophic' ? true : (this.energy - this.reproductionCost) >= 200;
-        if (this.energy > energyThreshold && canAffordPostReserve) {
+        if (this.type === 'heterotrophic' && this.cells.length < 15) return;
+        if (this.energy > this.reproductionThreshold) {
             this.reproduce();
         }
     }
     
     reproduce() {
         // Binary fission with genetic inheritance and mutation
-        // Safety check: heterotrophics must retain >=200 energy after spending reproductionCost
-        if (this.type === 'heterotrophic' && (this.energy - this.reproductionCost) < 200) return;
+        
         this.energy -= this.reproductionCost;
         
         // Create offspring with mutated genome
@@ -1015,23 +1003,31 @@ export class Organism {
         
         offspring.generation = this.generation + 1;
         offspring.energy = this.reproductionCost * 0.8;
-        
-        // For multicellular organisms, split cells more realistically
-        if (this.cells.length > 1) {
-            const splitPoint = Math.floor(this.cells.length / 2);
-            offspring.cells = this.cells.splice(splitPoint);
-            
-            // Reposition cells to be centered around new organism
-            for (const cell of offspring.cells) {
-                cell.relX += (offspring.x - this.x);
-                cell.relY += (offspring.y - this.y);
-                // Reset age for all cells in the new organism
-                cell.age = 0;
+
+        // Ensure offspring starts with exactly one cell taken from parent and age reset to 0s
+        // Remove the initial auto-created cell and transfer one real parental cell
+        offspring.cells = [];
+        if (this.cells.length > 0) {
+            // Choose a donor cell (healthiest by membrane integrity)
+            let donorIndex = 0;
+            let bestIntegrity = -Infinity;
+            for (let i = 0; i < this.cells.length; i++) {
+                const integ = this.cells[i].membraneIntegrity;
+                if (integ > bestIntegrity) { bestIntegrity = integ; donorIndex = i; }
             }
-            
-            this.updatePhysicalProperties();
+            const donorCell = this.cells.splice(donorIndex, 1)[0];
+            // Reset relative position and age for the new organism
+            donorCell.relX = 0;
+            donorCell.relY = 0;
+            donorCell.age = 0;
+            offspring.cells.push(donorCell);
+        } else {
+            // Fallback: if somehow no cells, keep its initial cell (already empty) by creating one
+            offspring.createInitialCell();
         }
         
+        // Update physical properties for both organisms
+        this.updatePhysicalProperties();
         offspring.updatePhysicalProperties();
         
         if (this.environment) {
@@ -1130,26 +1126,31 @@ export class Organism {
                 hasTarget = true;
             }
         }
-        
-        // Decomposers actively seek high toxin and waste concentration zones
+
+        // Decomposers actively seek higher toxin zones (and waste when toxins are low)
         if (this.type === 'decomposer') {
+            const localTox = this.environment.getFieldValue(this.environment.toxins, this.x, this.y);
             const toxGrad = this.sampleToxinGradient();
-            const wasteGrad = this.sampleFieldGradient(this.environment.waste);
-            // Move toward higher concentrations
-            targetX += (toxGrad.x * 120) + (wasteGrad.x * 80);
-            targetY += (toxGrad.y * 120) + (wasteGrad.y * 80);
+            // Move along the toxin gradient (toward higher toxins)
+            targetX += toxGrad.x * 150;
+            targetY += toxGrad.y * 150;
             hasTarget = true;
+
+            // If toxin level is low locally, bias toward waste gradient as well
+            if (localTox < 0.2) {
+                const wasteGrad = this.sampleWasteGradient();
+                targetX += wasteGrad.x * 100;
+                targetY += wasteGrad.y * 100;
+            }
         }
         
-        // All non-decomposer organisms avoid toxins
-        if (this.type !== 'decomposer') {
-            const toxinLevel = this.environment.getFieldValue(this.environment.toxins, this.x, this.y);
-            if (toxinLevel > 0.5) {
-                const gradient = this.sampleToxinGradient();
-                targetX -= gradient.x * 100; // Move away from toxins
-                targetY -= gradient.y * 100;
-                hasTarget = true;
-            }
+        // All organisms avoid toxins, except decomposers who seek them
+        const toxinLevel = this.environment.getFieldValue(this.environment.toxins, this.x, this.y);
+        if (this.type !== 'decomposer' && toxinLevel > 0.5) {
+            const gradient = this.sampleToxinGradient();
+            targetX -= gradient.x * 100; // Move away from toxins
+            targetY -= gradient.y * 100;
+            hasTarget = true;
         }
         
         // Move toward higher oxygen if current oxygen is low
@@ -1241,13 +1242,13 @@ export class Organism {
             y: (up - current) / sampleDist
         };
     }
-    
-    // NEW: Sample gradient for a given field (used for waste seeking by decomposers)
-    sampleFieldGradient(field) {
+
+    // NEW: Gradient sampler for waste field (for decomposer navigation)
+    sampleWasteGradient() {
         const sampleDist = 10;
-        const current = this.environment.getFieldValue(field, this.x, this.y);
-        const right = this.environment.getFieldValue(field, this.x + sampleDist, this.y);
-        const up = this.environment.getFieldValue(field, this.x, this.y + sampleDist);
+        const current = this.environment.getFieldValue(this.environment.waste, this.x, this.y);
+        const right = this.environment.getFieldValue(this.environment.waste, this.x + sampleDist, this.y);
+        const up = this.environment.getFieldValue(this.environment.waste, this.x, this.y + sampleDist);
         return {
             x: (right - current) / sampleDist,
             y: (up - current) / sampleDist

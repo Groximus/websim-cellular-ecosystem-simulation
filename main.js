@@ -25,16 +25,17 @@ class Simulation {
         this.environment.renderer = this.renderer;
         
         // Simulation state
-        this.isRunning = false;
+        this.isRunning = true;
         this.speed = 1.0;
         this.lastTime = performance.now();
         this.deltaAccumulator = 0;
         this.fixedTimeStep = 1000 / 60; // 60 FPS physics
         
-        // Start simulation loop (updates paused until countdown ends)
+        // Initialize organisms
+        this.initializeEcosystem();
+        
+        // Start simulation loop
         this.loop();
-        // Begin countdown to start and spawn initial organisms
-        this.startCountdown(10);
         
         // Handle mouse interaction
         this.setupInteraction();
@@ -88,6 +89,14 @@ class Simulation {
         let movedDistance = 0, dragThreshold = 5; // track movement for click vs drag
         let dragged = false; // NEW: track if this interaction became a drag
 
+        this.canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            movedDistance = 0; // reset on new press
+            dragged = false; // NEW
+        });
+        
         this.canvas.addEventListener('mousemove', (e) => {
             if (isDragging) {
                 const dx = e.clientX - lastX;
@@ -167,8 +176,6 @@ class Simulation {
         this.isRunning = !this.isRunning;
         return this.isRunning;
     }
-    
-    startCountdown(seconds){const o=document.createElement('div');o.id='countdownOverlay';Object.assign(o.style,{position:'fixed',left:'0',top:'0',width:'100%',height:'100%',display:'flex',alignItems:'center',justifyContent:'center',background:'rgba(0,0,0,0.85)',zIndex:'9999'});const t=document.createElement('div');t.style.cssText='font:700 32px Space Mono, monospace; color:#fff;';o.appendChild(t);document.body.appendChild(o);let r=seconds;const u=()=>t.textContent=`Starting in ${r}s`;u();const iv=setInterval(()=>{r--;u();if(r<=0){clearInterval(iv);o.remove();this.initializeEcosystem();this.isRunning=true;const b=document.getElementById('playPause');if(b)b.textContent='Pause';}},1000);}
     
     setSpeed(speed) {
         this.speed = speed;
