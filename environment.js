@@ -31,6 +31,8 @@ export class Environment {
         
         // NEW: Environmental toxins
         this.toxins = this.createField();
+        // NEW: Baseline nutrient map to preserve patchiness over time
+        this.nutrientBaseline = this.createField();
         
         this.initializeChemicals();
         
@@ -73,7 +75,10 @@ export class Environment {
     
     initializeChemicals() {
         // Initialize with base concentrations
-        this.fillField(this.nutrients, 5 + Math.random() * 5);
+        // NEW: Patchy nutrient map (high/low/zero regions)
+        this.generatePatchyNutrients();
+        // Preserve the initial patchiness as a baseline to replenish toward
+        this.nutrientBaseline.data.set(this.nutrients.data);
         // Make environment richer in oxygen by default
         this.fillField(this.oxygen, 1.0);
         this.fillField(this.co2, 1.2);
@@ -83,6 +88,52 @@ export class Environment {
         
         // NEW: Start with no toxins
         this.fillField(this.toxins, 0);
+    }
+    
+    // NEW: Create a patchy nutrient field with random rich/poor/zero zones
+    generatePatchyNutrients() {
+        const field = this.nutrients;
+        // Start with a low baseline everywhere
+        for (let i = 0; i < field.data.length; i++) {
+            field.data[i] = 0.2 * (0.8 + Math.random() * 0.4);
+        }
+        // Carve out several nutrient-rich patches
+        const patchCount = Math.floor(10 + Math.random() * 10); // 10-20 patches
+        for (let p = 0; p < patchCount; p++) {
+            const cx = Math.random() * this.width;
+            const cy = Math.random() * this.height;
+            const radius = 150 + Math.random() * 250; // large patches
+            const strength = 8 + Math.random() * 10;  // high nutrient levels
+            // Paint a radial falloff patch
+            const step = this.nutrients.resolution;
+            for (let y = Math.max(0, cy - radius); y < Math.min(this.height, cy + radius); y += step) {
+                for (let x = Math.max(0, cx - radius); x < Math.min(this.width, cx + radius); x += step) {
+                    const d = Math.hypot(x - cx, y - cy);
+                    if (d <= radius) {
+                        const falloff = Math.max(0, 1 - d / radius);
+                        this.modifyFieldValue(field, x, y, strength * falloff);
+                    }
+                }
+            }
+        }
+        // Create some nutrient deserts (zero patches)
+        const zeroCount = Math.floor(6 + Math.random() * 6); // 6-12 zero areas
+        for (let z = 0; z < zeroCount; z++) {
+            const cx = Math.random() * this.width;
+            const cy = Math.random() * this.height;
+            const radius = 100 + Math.random() * 180;
+            const step = this.nutrients.resolution;
+            for (let y = Math.max(0, cy - radius); y < Math.min(this.height, cy + radius); y += step) {
+                for (let x = Math.max(0, cx - radius); x < Math.min(this.width, cx + radius); x += step) {
+                    const d = Math.hypot(x - cx, y - cy);
+                    if (d <= radius) {
+                        this.setFieldValue(field, x, y, 0); // hard zero
+                    }
+                }
+            }
+        }
+        // Slight smoothing to avoid harsh edges but keep patchiness
+        this.diffuseField(field, 0.02);
     }
     
     fillField(field, value) {
@@ -535,7 +586,8 @@ export class Environment {
     diffuseChemicals(dt) {
         const diffusionRate = 0.1 * dt;
         
-        this.diffuseField(this.nutrients, diffusionRate * 0.5);
+        // Reduce nutrient diffusion so they stay more in place
+        this.diffuseField(this.nutrients, diffusionRate * 0.15);
         this.diffuseField(this.oxygen, diffusionRate * 2.0);
         this.diffuseField(this.co2, diffusionRate * 1.8);
         this.diffuseField(this.waste, diffusionRate * 1.2); // 50% stronger spread (was 0.8)
@@ -591,12 +643,14 @@ export class Environment {
         // FUTURE IMPROVEMENT: Add nutrient sources (food particles, dead cells)
         // FUTURE IMPROVEMENT: Add nutrient sinks (consumption, degradation)
         
-        const replenishRate = 0.01 * dt * this.nutrientDensity;
-        
-        for (let i = 0; i < this.nutrients.data.length; i++) {
-            // Replenish toward baseline
-            const baseline = 5 * this.nutrientDensity;
-            this.nutrients.data[i] += (baseline - this.nutrients.data[i]) * replenishRate;
+        // Reduce replenishment and restore toward local baseline to preserve patchiness
+        const replenishRate = 0.004 * dt * this.nutrientDensity;
+        const nData = this.nutrients.data;
+        const bData = this.nutrientBaseline.data;
+        for (let i = 0; i < nData.length; i++) {
+            const baseline = bData[i];
+            // Areas with near-zero baseline remain poor; rich areas stay rich
+            nData[i] += (baseline - nData[i]) * replenishRate;
         }
         
         // Oxygen from photosynthesis is handled by photosynthetic organisms

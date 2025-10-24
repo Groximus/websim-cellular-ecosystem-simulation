@@ -11,9 +11,6 @@ export class Cell {
         // We scale: 1 unit = 1 μm, so radius 5-15 units
         this.radius = 8 + Math.random() * 4;
         this.mass = Math.PI * this.radius * this.radius * 0.001; // Simplified mass
-        // NEW: Track base radius for age scaling
-        this.baseRadius = this.radius;
-        this.initialBaseRadius = this.baseRadius;
         
         // Membrane properties
         // IMPROVEMENT: Lipid bilayer with realistic permeability
@@ -147,8 +144,7 @@ export class Cell {
             this.adhesionStrength = Math.min(1.0, this.adhesionStrength + 0.05);
             this.stressResistance = Math.min(3.0, this.stressResistance + 0.3);
             this.membraneIntegrity = Math.min(1.0, this.membraneIntegrity + 0.05);
-            this.baseRadius = this.radius; // ensure base radius is set
-            this.initialBaseRadius = this.baseRadius; // remember initial for growth reference
+            this.baseRadius = this.radius;
         }
         
         // FUTURE IMPROVEMENT: Stem cell markers and pluripotency factors
@@ -178,16 +174,6 @@ export class Cell {
         if (this.isApoptotic) {
             this.executeApoptosis(dt);
             return;
-        }
-        
-        // NEW: Apply age-based size scaling to effective radius and mass (big modifier)
-        {
-            const scale = this.computeSizeScale();
-            const targetRadius = this.baseRadius * scale;
-            // Smoothly approach target to avoid jitter
-            this.radius += (targetRadius - this.radius) * 0.3 * dt;
-            // Update mass based on current effective radius
-            this.mass = Math.PI * this.radius * this.radius * 0.001;
         }
         
         // Absolute position in world
@@ -736,7 +722,7 @@ export class Cell {
             // Calculate membrane potential using simplified Nernst equation
             const gradientQuality = (140 - this.intracellularNa) / 140;
             this.membranePotential = -64 * gradientQuality;
-            // Strong depolarization from damage/misfold/stress/oxidative damage
+            // Strong depolarization from damage/misfolding/stress/oxidative damage
             const depolScale = this.type === 'heterotrophic' ? 0.7 : 1.0;
             const depolFromDamage = (((this.misfoldedProteins * 0.03 * this.damageSensitivity)
                                     + (this.dnaDamage * 0.5 * this.damageSensitivity)
@@ -1116,12 +1102,11 @@ export class Cell {
         
         // NEW: Decomposer age-growth and fortification
         if (this.type === 'decomposer') {
-            const maxGrowth = this.initialBaseRadius * 0.6;
+            const maxGrowth = this.baseRadius * 0.6;
             const t = Math.min(1, this.age / 120);
-            const targetBase = this.initialBaseRadius + maxGrowth * t;
-            // Grow baseRadius (intrinsic size) with age; final radius = baseRadius * sizeScale
-            this.baseRadius += (targetBase - this.baseRadius) * 0.2 * dt;
-            this.baseRadius = Math.min(this.initialBaseRadius * 1.6, this.baseRadius);
+            const targetR = this.baseRadius + maxGrowth * t;
+            this.radius += (targetR - this.radius) * 0.2 * dt;
+            this.radius = Math.min(this.baseRadius * 1.6, this.radius);
             // Age-buffed resilience (stronger scaling)
             this.adhesionStrength = Math.min(1.0, this.adhesionStrength + 0.02 * dt);
             this.stressResistance = Math.min(3.0, this.stressResistance + 0.02 * dt);
@@ -1258,7 +1243,7 @@ export class Cell {
     // NEW: Check for cellular senescence
     checkSenescence() {
         // Replicative senescence (Hayflick limit)
-        if (this.divisionCount >= this.hayflickLimit || this.telomereLength < 10) {
+        if (this.divisionCount >= this.dayflickLimit || this.telomereLength < 10) {
             this.isSenescent = true;
         }
         // Stress-induced premature senescence
@@ -1353,20 +1338,6 @@ export class Cell {
             this.atp = 0;
             this.glucose = 0;
             this.apoptosisType = null; // NEW: clear type on completion
-        }
-    }
-    
-    // NEW: Compute age-based size multiplier (big modifier early, gentle after 30s)
-    computeSizeScale() {
-        const a = this.age;
-        if (a <= 30) {
-            // Start very small (~0.15) and grow quickly toward 1.0 by ~30s
-            const t = Math.max(0, Math.min(1, a / 30));
-            return 0.15 + 0.85 * Math.pow(t, 0.7);
-        } else {
-            // After 30s, keep growing but much less (asymptotic +15%)
-            const t = a - 30;
-            return 1.0 + 0.15 * (1 - Math.exp(-t / 120));
         }
     }
 }

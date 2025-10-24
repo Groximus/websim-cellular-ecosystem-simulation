@@ -605,14 +605,15 @@ export class Organism {
     consumeNutrients(dt, tempFactor = 1) {
         // Active transport of glucose across membrane
         
-        const heteroBonus = this.type === 'heterotrophic' ? 1.25 : 1.0;
+        // Photosynthetic are more nutrient hungry; heterotrophs less
+        const uptakeMultiplier = this.type === 'photosynthetic' ? 1.6 : (this.type === 'heterotrophic' ? 0.8 : 1.0);
         const nutrients = this.environment.getFieldValue(
             this.environment.nutrients,
             this.x, this.y
         );
         
         if (nutrients > 0.1) {
-            const uptakeRate = 1.7 * heteroBonus * dt * this.cells.length * this.genome.nutrientEfficiency * tempFactor;
+            const uptakeRate = 1.7 * uptakeMultiplier * dt * this.cells.length * this.genome.nutrientEfficiency * tempFactor;
             const consumed = Math.min(nutrients, uptakeRate);
             
             // Consume nutrients from environment
