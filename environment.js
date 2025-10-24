@@ -590,6 +590,25 @@ export class Environment {
                 this.modifyFieldValue(this.waste, organism.x, organism.y, wasteFromDamage);
             }
         }
+        
+        // Heterotrophic proximity zone: decomposers take DNA damage near heterotrophs
+        if (organism.type === 'decomposer') {
+            const nearby = this.getNearbyOrganisms(organism.x, organism.y, 150);
+            let zoneIntensity = 0;
+            for (const other of nearby) {
+                if (other.type === 'heterotrophic' && !other.isDead) {
+                    const d = Math.hypot(other.x - organism.x, other.y - organism.y);
+                    const influence = Math.max(0, 1 - d / 150);
+                    zoneIntensity += influence;
+                }
+            }
+            if (zoneIntensity > 0) {
+                for (const cell of organism.cells) {
+                    cell.dnaDamage += zoneIntensity * 1.5 * dt;
+                    cell.stressLevel += zoneIntensity * 2.0 * dt;
+                }
+            }
+        }
     }
     
     // NEW: Spawn toxin zones as environmental challenges

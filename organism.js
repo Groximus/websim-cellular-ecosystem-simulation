@@ -81,7 +81,7 @@ export class Organism {
         }
         // Slower division cadence for decomposers
         if (this.type === 'decomposer') {
-            this.cellDivisionCooldown = 9;
+            this.cellDivisionCooldown = 12; // slower division for decomposers
         }
         
         this.updatePhysicalProperties();
@@ -93,7 +93,7 @@ export class Organism {
             // Lower metabolic rate for decomposers so they need fewer nutrients
             metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.35 : 1.1),
             // Slightly lower reproduction threshold for decomposers (they reproduce with less energy)
-            reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 300 : 340),
+            reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 330 : 340), // higher threshold slows division
             // Buff heterotroph base maxSpeed substantially so they move faster
             maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 80 + Math.random() * 20 : 55 + Math.random() * 12),
             nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 1.4 : 0.75), // better uptake/use
@@ -559,13 +559,13 @@ export class Organism {
         const waste = this.environment.getFieldValue(this.environment.waste, this.x, this.y);
         if (waste > 0.2) {
             // More persistent waste: slower consumption rate
-            const decompositionRate = 0.7 * dt * this.cells.length * tempFactor; // was 1.2
+            const decompositionRate = 0.5 * dt * this.cells.length * tempFactor; // slower breakdown
             const consumed = Math.min(waste, decompositionRate);
             this.environment.modifyFieldValue(this.environment.waste, this.x, this.y, -consumed);
             // Lower conversion efficiency
             this.environment.modifyFieldValue(this.environment.nutrients, this.x, this.y, consumed * 0.35);
             // Lower energy gain
-            this.energy += consumed * 2.0;
+            this.energy += consumed * 1.4; // reduced energy gain
         }
         
         // Also consume nutrients like heterotrophs (but less efficiently)
@@ -575,7 +575,7 @@ export class Organism {
         );
         
         if (nutrients > 0.1) {
-            const uptakeRate = 1.7 * dt * this.cells.length; // Increased from 1.0 to 1.3
+            const uptakeRate = 1.4 * dt * this.cells.length; // slower uptake
             const consumed = Math.min(nutrients, uptakeRate);
             
             this.environment.modifyFieldValue(
@@ -584,7 +584,7 @@ export class Organism {
                 -consumed
             );
             
-            this.energy += consumed * (this.type === 'heterotrophic' ? 5.0 : 4.2) * this.genome.nutrientEfficiency;
+            this.energy += consumed * (this.type === 'heterotrophic' ? 5.0 : 3.2) * this.genome.nutrientEfficiency; // reduced gain
         }
         
         // NEW: Actively consume nearby dead cells from other organisms

@@ -146,6 +146,7 @@ export class Cell {
             this.stressResistance = Math.min(3.0, this.stressResistance + 0.3);
             this.membraneIntegrity = Math.min(1.0, this.membraneIntegrity + 0.05);
             this.baseRadius = this.radius;
+            this.telomereLength = 80; // base telomere for decomposers
         }
         
         // FUTURE IMPROVEMENT: Stem cell markers and pluripotency factors
@@ -1014,7 +1015,7 @@ export class Cell {
         const ageSlow = 1 - Math.min(0.5, orgAge / 200);
         const damageSlow = 1 - Math.min(0.5, (this.misfoldedProteins * 0.02 + this.dnaDamage * 0.03));
         const typeSlow = (this.organism && this.organism.type === 'photosynthetic') ? 0.8 : (this.organism && this.organism.type === 'heterotrophic' ? 1.1 : 0.5);
-        let reproductionModifier = Math.max(0.2, ageSlow * damageSlow * typeSlow);
+        let reproductionModifier = Math.max(0.2, ageSlow * damageSlow * ((this.organism && this.organism.type === 'photosynthetic') ? 0.8 : (this.organism && this.organism.type === 'heterotrophic' ? 1.1 : 0.35)));
         if (this.organism?.type === 'photosynthetic' && this.age > 50 && this.misfoldedProteins > 200 && this.dnaDamage > 10) {
             reproductionModifier *= 0.5; // strong slowdown under specified conditions
         }
