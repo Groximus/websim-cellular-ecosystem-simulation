@@ -287,9 +287,6 @@ export class Environment {
                 
                 // Collision detected
                 if (distance < minDistance) {
-                    // Import Physics for collision resolution
-                    const { Physics } = await import('./physics.js');
-                    
                     // Apply elastic collision
                     const collisionOccurred = Physics.resolveElasticCollision(org1, org2);
                     
