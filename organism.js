@@ -160,6 +160,7 @@ export class Organism {
         for (const cell of this.cells) {
             cell.update(dt, this.environment, this.x, this.y, this);
         }
+        this.removeApoptoticCells(); // ensure compromised cells are cleaned up without killing the organism
         
         // NEW: Handle cell-cell mechanical interactions
         this.handleCellularMechanics(dt);
@@ -955,7 +956,7 @@ export class Organism {
         
         // IMPROVEMENT: Check for cell membrane rupture
         // Consider organism dead only when no viable (non-dead) cells remain
-        const hasViableCell = this.cells.some(c => !c.isDead && c.membraneIntegrity > 0.2);
+        const hasViableCell = this.cells.some(c => !c.isDead && c.membraneIntegrity > 0.1);
         if (!hasViableCell) {
             this.isDead = true;
         }
