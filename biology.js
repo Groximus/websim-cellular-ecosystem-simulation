@@ -31,7 +31,7 @@ export class Biology {
         // FUTURE IMPROVEMENT: Photorespiration
     }
     
-    static calculateEnzyme kinetics(substrate, Km, Vmax) {
+    static calculateEnzymeKinetics(substrate, Km, Vmax) {
         // Michaelis-Menten equation
         // v = (Vmax × [S]) / (Km + [S])
         
@@ -55,4 +55,3 @@ export class Biology {
         // FUTURE IMPROVEMENT: Death rate increases with age
     }
 }
-
