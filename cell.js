@@ -1034,7 +1034,7 @@ export class Cell {
 
         // NEW: Age-driven health decline
         const ageFactor = Math.min(1, this.age / 100); // scales up with age; 100s is old
-        this.membraneIntegrity -= 0.002 * ageFactor * dt;
+        this.membraneIntegrity -= 0.006 * ageFactor * dt;
         this.metabolicEfficiency = Math.max(0.4, this.metabolicEfficiency - 0.003 * ageFactor * dt);
         this.stressLevel += 0.5 * ageFactor * dt;
     }
