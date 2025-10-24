@@ -177,6 +177,13 @@ export class Organism {
         this.mass = totalMass;
     }
     
+    // NEW: Energy-based division/reproduction boost for heterotrophs
+    getEnergyDivisionBoost() {
+        if (this.type !== 'heterotrophic' || this.energy <= 500) return 1;
+        const excess = this.energy - 500;
+        return 1 + Math.min(1.0, Math.pow(excess / 500, 0.6) * 0.8);
+    }
+    
     update(dt) {
         if (this.isDead) return;
         
@@ -887,8 +894,11 @@ export class Organism {
     // NEW: Multicellular growth through cell division
     attemptCellDivision() {
         if (this.cells.length >= this.genome.maxCells) return;
-        if (this.energy < this.genome.cellDivisionThreshold) return;
-        if (this.timeSinceLastDivision < this.cellDivisionCooldown) return;
+        const boost = this.getEnergyDivisionBoost();
+        const effThreshold = this.genome.cellDivisionThreshold / Math.pow(boost, 0.8);
+        const effCooldown = this.cellDivisionCooldown / boost;
+        if (this.energy < effThreshold) return;
+        if (this.timeSinceLastDivision < effCooldown) return;
         
         // Find a cell ready for division (more lenient conditions)
         let dividingCell = null;
@@ -1005,7 +1015,9 @@ export class Organism {
     checkReproduction() {
         // Heterotrophics require more cells to divide into a new organism
         if (this.type === 'heterotrophic' && this.cells.length < 15) return;
-        if (this.energy > this.reproductionThreshold) {
+        const boost = this.getEnergyDivisionBoost();
+        const effReproThresh = this.reproductionThreshold / Math.pow(boost, 0.7);
+        if (this.energy > effReproThresh) {
             this.reproduce();
         }
     }
@@ -1024,7 +1036,8 @@ export class Organism {
         );
         
         offspring.generation = this.generation + 1;
-        offspring.energy = this.reproductionCost * 0.8;
+        const boost = this.getEnergyDivisionBoost();
+        offspring.energy = this.reproductionCost * 0.8 * Math.pow(boost, 0.8);
         
         // For multicellular organisms, split cells more realistically
         if (this.cells.length > 1) {
