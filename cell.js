@@ -782,9 +782,12 @@ export class Cell {
         
         // Update hunger based on absorption and energy state
         const intake = Math.max(0, glucoseFlux);
-        this.hunger += 0.06 * dt; // baseline hunger increase
-        this.hunger -= intake * 0.02; // absorption reduces hunger
-        this.hunger += (this.atp < 30 ? 0.05 : (this.atp > 90 ? -0.03 : 0)) * dt;
+        const hungerDecayScale = this.type === 'decomposer' ? 0.3 : 0.6;
+        this.hunger += 0.06 * dt;
+        this.hunger -= intake * 0.008 * hungerDecayScale;
+        this.hunger += (this.atp < 30 ? 0.05 : (this.atp > 90 ? -0.01 : 0)) * hungerDecayScale * dt;
+        const envNutrientEase = Math.min(0.012, extGlucose * 0.004);
+        this.hunger -= envNutrientEase * hungerDecayScale * dt;
         this.hunger = Math.max(0, Math.min(1, this.hunger));
         
         // CO2 diffusion out
