@@ -568,23 +568,22 @@ export class Organism {
             this.energy += consumed * 1.4; // reduced energy gain
         }
         
-        // Also consume nutrients like heterotrophs (but less efficiently)
-        const nutrients = this.environment.getFieldValue(
-            this.environment.nutrients,
-            this.x, this.y
-        );
-        
-        if (nutrients > 0.1) {
-            const uptakeRate = 1.4 * dt * this.cells.length; // slower uptake
-            const consumed = Math.min(nutrients, uptakeRate);
-            
-            this.environment.modifyFieldValue(
-                this.environment.nutrients,
-                this.x, this.y,
-                -consumed
-            );
-            
-            this.energy += consumed * (this.type === 'heterotrophic' ? 5.0 : 3.2) * this.genome.nutrientEfficiency; // reduced gain
+        // Consume environmental toxins instead of nutrients (detoxifying feeders)
+        const toxins = this.environment.getFieldValue(this.environment.toxins, this.x, this.y);
+        if (toxins > 0.05) {
+            const detoxRate = 1.2 * dt * this.cells.length * tempFactor; // uptake capacity
+            const taken = Math.min(toxins, detoxRate);
+            // Remove toxins from environment
+            this.environment.modifyFieldValue(this.environment.toxins, this.x, this.y, -taken);
+            // Gain energy from processing toxins (low efficiency)
+            this.energy += taken * 1.0;
+            // Heal hunger of decomposer cells from toxin processing
+            const hungerHeal = taken * 0.03 / Math.max(1, this.cells.length);
+            for (const cell of this.cells) {
+                cell.hunger = Math.max(0, cell.hunger - hungerHeal);
+                // slight stress relief from successful detox
+                cell.stressLevel = Math.max(0, cell.stressLevel - 0.5 * dt);
+            }
         }
         
         // NEW: Actively consume nearby dead cells from other organisms

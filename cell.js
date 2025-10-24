@@ -196,18 +196,6 @@ export class Cell {
             }
         }
         
-        // Decomposer cells slowly release small amounts of toxins into the environment
-        if (environment && this.type === 'decomposer') {
-            const base = 0.6 * dt; // increased emission
-            const radius = this.radius * 2.5; // larger area
-            for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) {
-                const tx = worldX + Math.cos(a) * radius;
-                const ty = worldY + Math.sin(a) * radius;
-                environment.modifyFieldValue(environment.toxins, tx, ty, base);
-            }
-            environment.modifyFieldValue(environment.toxins, worldX, worldY, base * 2); // stronger core
-        }
-        
         // NEW: Cell-cell interactions
         this.cellCellInteractions(dt, organism);
         
@@ -1361,7 +1349,7 @@ export class Cell {
             }
         }
         // Emit toxic waste during apoptosis with age modifier (50s => decomposer-level)
-        if (this.organism?.environment) {
+        if (this.organism?.environment && this.type !== 'decomposer') {
             const env = this.organism.environment, wx = this.organism.x + this.relX, wy = this.organism.y + this.relY;
             const ageMod = Math.max(0.2, this.age / 50);
             const base = 0.6 * ageMod * dt, rad = this.radius * 2.5;
