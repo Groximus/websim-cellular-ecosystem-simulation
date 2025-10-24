@@ -92,6 +92,12 @@ class Simulation {
         let movedDistance = 0, dragThreshold = 5; // track movement for click vs drag
         let dragged = false; // NEW: track if this interaction became a drag
 
+        this.canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            lastX = e.clientX; lastY = e.clientY;
+            movedDistance = 0; dragged = false;
+        });
+        
         this.canvas.addEventListener('mousemove', (e) => {
             if (isDragging) {
                 const dx = e.clientX - lastX;
