@@ -77,13 +77,13 @@ export class Organism {
         // IMPROVEMENT: Genetic traits that can be inherited and mutated
         const baseGenome = {
             metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.5 : 1.2),
-            reproductionThreshold: this.type === 'photosynthetic' ? 220 : (this.type === 'decomposer' ? 320 : 320), // increased thresholds to reduce births
+            reproductionThreshold: this.type === 'photosynthetic' ? 220 : (this.type === 'decomposer' ? 320 : 240), // lowered for heterotrophs
             maxSpeed: this.type === 'decomposer' ? 25 : (45 + Math.random() * 10),
             nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 0.95 : 0.6),
             mutationRate: 0.05,
             lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 250),
             maxCells: this.type === 'decomposer' ? 3 : (5 + Math.floor(Math.random() * 8)),
-            cellDivisionThreshold: this.type === 'photosynthetic' ? 55 : (this.type === 'decomposer' ? 58 : 70)
+            cellDivisionThreshold: this.type === 'photosynthetic' ? 55 : (this.type === 'decomposer' ? 58 : 50)
         };
         
         return baseGenome;
@@ -630,9 +630,9 @@ export class Organism {
             const dist = Math.hypot(this.huntingTarget.x - this.x, this.huntingTarget.y - this.y);
             if (dist < this.radius + this.huntingTarget.radius) {
                 // Successful hunt
-                const energyGained = this.huntingTarget.energy * 0.55; // Reduced from 0.7 to 0.55
+                const energyGained = this.huntingTarget.energy * (this.huntingTarget.type === 'photosynthetic' ? 0.75 : 0.55);
                 this.energy += energyGained;
-                this.energyReserves += this.huntingTarget.energyReserves * 0.45; // Reduced from 0.6 to 0.45
+                this.energyReserves += this.huntingTarget.energyReserves * 0.45;
                 
                 // NEW: Create dramatic consumption effect
                 if (this.environment.renderer) {
@@ -1026,7 +1026,8 @@ export class Organism {
                 for (const prey of nearby) {
                     if (prey !== this && !prey.isDead && prey.radius < this.radius * 0.8) {
                         const dist = Math.hypot(prey.x - this.x, prey.y - this.y);
-                        const score = prey.energy / (dist + 1); // Energy vs distance
+                        const typeBias = prey.type === 'photosynthetic' ? 1.8 : 1.0;
+                        const score = (prey.energy * typeBias) / (dist + 1); // prefer photosynthetic prey
                         if (score > bestScore) {
                             bestScore = score;
                             bestPrey = prey;

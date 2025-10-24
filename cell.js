@@ -1034,9 +1034,11 @@ export class Cell {
 
         // NEW: Age-driven health decline
         const ageFactor = Math.min(1, this.age / 100); // scales up with age; 100s is old
-        this.membraneIntegrity -= 0.006 * ageFactor * dt;
-        this.metabolicEfficiency = Math.max(0.4, this.metabolicEfficiency - 0.003 * ageFactor * dt);
-        this.stressLevel += 0.5 * ageFactor * dt;
+        this.membraneIntegrity -= 0.02 * ageFactor * dt;
+        this.metabolicEfficiency = Math.max(0.4, this.metabolicEfficiency - 0.01 * ageFactor * dt);
+        this.stressLevel += 1.5 * ageFactor * dt;
+        this.rosLevel += 0.4 * ageFactor * dt;
+        this.proteasomeActivity = Math.max(0.25, this.proteasomeActivity - 0.01 * ageFactor * dt);
     }
     
     // NEW: DNA damage accumulation and repair
