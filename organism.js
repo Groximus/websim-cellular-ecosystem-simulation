@@ -814,22 +814,35 @@ export class Organism {
     }
     
     sampleGradient() {
+        // Sample chemical concentration gradient
         const sampleDist = 10;
-        const field = this.type === 'photosynthetic' ? this.environment.co2 : this.environment.nutrients;
-        const avg = (px, py) => (
-            this.environment.getFieldValue(field, px, py) +
-            this.environment.getFieldValue(field, px + 5, py) +
-            this.environment.getFieldValue(field, px - 5, py) +
-            this.environment.getFieldValue(field, px, py + 5) +
-            this.environment.getFieldValue(field, px, py - 5)
-        ) / 5;
-        const current = avg(this.x, this.y);
-        const right = avg(this.x + sampleDist, this.y);
-        const up = avg(this.x, this.y + sampleDist);
-        const avoidBoost = current < 0.4 ? Math.max(1, (0.4 - current) * 2) : 1;
+        const current = this.environment.getFieldValue(
+            this.type === 'photosynthetic' ? 
+                this.environment.co2 : 
+                this.environment.nutrients,
+            this.x,
+            this.y
+        );
+        
+        const right = this.environment.getFieldValue(
+            this.type === 'photosynthetic' ? 
+                this.environment.co2 : 
+                this.environment.nutrients,
+            this.x + sampleDist,
+            this.y
+        );
+        
+        const up = this.environment.getFieldValue(
+            this.type === 'photosynthetic' ? 
+                this.environment.co2 : 
+                this.environment.nutrients,
+            this.x,
+            this.y + sampleDist
+        );
+        
         return {
-            x: ((right - current) / sampleDist) * avoidBoost,
-            y: ((up - current) / sampleDist) * avoidBoost
+            x: (right - current) / sampleDist,
+            y: (up - current) / sampleDist
         };
     }
     
@@ -1107,6 +1120,17 @@ export class Organism {
             }
         }
         
+        // NEW: Actively seek nutrients if local concentration is low
+        const localNutrients = this.environment.getFieldValue(this.environment.nutrients, this.x, this.y);
+        if (localNutrients < 0.5) {
+            const seek = this.environment.getBestNutrientDirection(this.x, this.y, { directions: 16, steps: 3, stepDist: 35 });
+            if (seek.strength > 0) {
+                targetX += seek.x * 120 * seek.strength; // steer toward richer areas
+                targetY += seek.y * 120 * seek.strength;
+                hasTarget = true;
+            }
+        }
+        
         // All organisms avoid toxins
         const toxinLevel = this.environment.getFieldValue(this.environment.toxins, this.x, this.y);
         if (toxinLevel > 0.5) {
@@ -1300,7 +1324,7 @@ export class Organism {
         let penalty = 0;
         for (const cell of this.cells) {
             const excess = Math.max(0, cell.hunger - 0.2);
-            const typeFactor = (this.type === 'photosynthetic') ? 2.25 : (this.type === 'heterotrophic' ? 1.4 : 1.6);
+            const typeFactor = (this.type === 'photosynthetic') ? 2.1 : (this.type === 'heterotrophic' ? 1.4 : 1.6);
             const sizeScale = 0.8 + (cell.radius / 16);
             penalty += excess * typeFactor * sizeScale;
         }

@@ -193,6 +193,17 @@ export class Cell {
                 this.relX += Math.sign(gradX) * Math.min(1.0, Math.abs(gradX)) * 0.6 * (dt || 1);
                 this.relY += Math.sign(gradY) * Math.min(1.0, Math.abs(gradY)) * 0.6 * (dt || 1);
             }
+            // NEW: Cells also nudge toward richer nutrient zones if local nutrients are low
+            const localNutrients = environment.getFieldValue(environment.nutrients, worldX, worldY);
+            if (localNutrients < 0.5) {
+                const rightN = environment.getFieldValue(environment.nutrients, worldX + 6, worldY);
+                const downN = environment.getFieldValue(environment.nutrients, worldX, worldY + 6);
+                const gradNX = rightN - localNutrients;
+                const gradNY = downN - localNutrients;
+                // small nutrient-directed displacement (subtle to avoid jitter)
+                this.relX += Math.sign(gradNX) * Math.min(1.0, Math.abs(gradNX)) * 0.5 * (dt || 1);
+                this.relY += Math.sign(gradNY) * Math.min(1.0, Math.abs(gradNY)) * 0.5 * (dt || 1);
+            }
         }
         
         // NEW: Cell-cell interactions
@@ -211,7 +222,7 @@ export class Cell {
         
         // Hunger malus (stronger for photosynthetic cells when underfed)
         if (this.hunger > 0.3) {
-            const k = (this.type === 'photosynthetic' ? 1.6 : 0.9) * (this.hunger - 0.3);
+            const k = (this.type === 'photosynthetic' ? 1.4 : 0.9) * (this.hunger - 0.3);
             this.misfoldedProteins += 5.0 * k * dt;
             this.dnaDamage += 3.0 * k * dt;
             this.membraneIntegrity -= 0.02 * k * dt;
@@ -320,7 +331,7 @@ export class Cell {
         
         // Accumulate stress
         const previousStress = this.stressLevel;
-        this.stressLevel += environmentalStress * 0.7 * dt;
+        this.stressLevel += environmentalStress * dt;
         
         // NEW: Create stress particles when stress increases significantly
         if (this.organism && this.organism.environment && this.organism.environment.renderer) {
@@ -346,9 +357,7 @@ export class Cell {
         }
         
         // Stress naturally decays slower
-        // this.stressLevel *= Math.pow(0.995, dt);
-        const extraDecay = this.stressLevel > 300 ? (this.stressLevel - 300) * 0.003 * dt : 0;
-        this.stressLevel = Math.max(0, this.stressLevel * Math.pow(0.995, dt) - extraDecay);
+        this.stressLevel *= Math.pow(0.995, dt);
         // NEW: Stress drives genomic/protein damage production
         this.dnaDamage += this.stressLevel * 0.02 * dt;
         this.mutationAccumulation += this.stressLevel * 0.005 * dt;
@@ -766,33 +775,15 @@ export class Cell {
         
         // Glucose transport (via GLUT transporters)
         const extGlucose = environment.getFieldValue(environment.nutrients, x, y);
-        // Feed boost when in nutrient-rich area
-        const feedBoost = 1 + Math.min(1.5, extGlucose * 0.3);
-        const glucoseFlux = permeability * area * (extGlucose - this.glucose) * dt * 1.2 * feedBoost;
+        const glucoseFlux = permeability * area * (extGlucose - this.glucose) * dt * 0.5;
         this.glucose += glucoseFlux;
         environment.modifyFieldValue(environment.nutrients, x, y, -glucoseFlux * 0.5);
         
-        // Passive nearby absorption (slow, health-boosting) — stronger when surrounded by nutrients
-        const nAvg = (environment.getFieldValue(environment.nutrients, x + 6, y) + environment.getFieldValue(environment.nutrients, x - 6, y) + environment.getFieldValue(environment.nutrients, x, y + 6) + environment.getFieldValue(environment.nutrients, x, y - 6)) * 0.25;
-        const passive = Math.max(0, nAvg) * 0.03 * dt;
-        this.glucose += passive;
-        this.membraneIntegrity = Math.min(1, this.membraneIntegrity + passive * 0.005);
-        this.stressLevel = Math.max(0, this.stressLevel - passive * 0.8);
-        
         // Update hunger based on absorption and energy state
         const intake = Math.max(0, glucoseFlux);
-        // Baseline hunger increase slows in richer nutrient zones
-        let baselineIncrease = 0.06 * (1 - Math.min(0.7, extGlucose * 0.1));
-        this.hunger += baselineIncrease * dt;
-        // Absorption reduces hunger more strongly
-        this.hunger -= intake * 0.06;
-        this.hunger -= passive * 0.08;
-        // ATP state influence
+        this.hunger += 0.06 * dt; // baseline hunger increase
+        this.hunger -= intake * 0.02; // absorption reduces hunger
         this.hunger += (this.atp < 30 ? 0.05 : (this.atp > 90 ? -0.03 : 0)) * dt;
-        // Extra small reduction when nutrients are abundant
-        if (extGlucose > 1) {
-            this.hunger -= Math.min(0.1 * dt, extGlucose * 0.02 * dt);
-        }
         this.hunger = Math.max(0, Math.min(1, this.hunger));
         
         // CO2 diffusion out

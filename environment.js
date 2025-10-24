@@ -90,6 +90,39 @@ export class Environment {
         this.fillField(this.toxins, 0);
     }
     
+    // NEW: Compute best direction toward richer nutrient zones using multi-direction sampling
+    getBestNutrientDirection(x, y, options = {}) {
+        const {
+            directions = 16,
+            steps = 3,
+            stepDist = 30
+        } = options;
+        const base = this.getFieldValue(this.nutrients, x, y);
+        let bestScore = -Infinity;
+        let bestDir = { x: 0, y: 0 };
+        
+        for (let i = 0; i < directions; i++) {
+            const angle = (i / directions) * Math.PI * 2;
+            const dirX = Math.cos(angle);
+            const dirY = Math.sin(angle);
+            let score = 0;
+            for (let s = 1; s <= steps; s++) {
+                const sx = x + dirX * stepDist * s;
+                const sy = y + dirY * stepDist * s;
+                score += this.getFieldValue(this.nutrients, sx, sy);
+            }
+            // Prefer directions that improve over local baseline
+            score -= steps * base;
+            if (score > bestScore) {
+                bestScore = score;
+                bestDir = { x: dirX, y: dirY };
+            }
+        }
+        // Strength scaled by how much improvement we found
+        const strength = Math.max(0, bestScore) / (steps + 1);
+        return { x: bestDir.x, y: bestDir.y, strength };
+    }
+    
     // NEW: Create a patchy nutrient field with random rich/poor/zero zones
     generatePatchyNutrients() {
         const field = this.nutrients;
