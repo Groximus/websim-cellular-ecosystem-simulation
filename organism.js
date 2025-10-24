@@ -509,7 +509,7 @@ export class Organism {
         const co2Available = this.environment.getFieldValue(this.environment.co2, this.x, this.y);
         
         // Limited by light or CO2 (Liebig's law of minimum)
-        const maxPhotosynthesis = Math.min(lightEnergy * 0.10, co2Available * 3.0); // higher efficiency and CO2 cap
+        const maxPhotosynthesis = Math.min(lightEnergy * 0.07, co2Available * 1.5); // higher efficiency and CO2 cap
         
         if (maxPhotosynthesis > 0) {
             this.energy += maxPhotosynthesis * this.cells.length * 1.4; // stronger ATP yield
@@ -518,7 +518,7 @@ export class Organism {
             this.environment.modifyFieldValue(
                 this.environment.co2,
                 this.x, this.y,
-                -maxPhotosynthesis * 0.5 * dt
+                -maxPhotosynthesis * 0.6 * dt
             );
             
             // GREATLY increase oxygen production from photosynthesis
