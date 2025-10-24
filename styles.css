@@ -343,3 +343,7 @@ input[type="range"]::-moz-range-thumb {
 .event-differentiation { color: #88ddff; }
 .event-multicellular { color: #ff88ff; }
 .event-stress { color: #ffff88; }
+
+.event-goto-btn:hover {
+    background: rgba(255, 255, 255, 0.2) !important;
+}

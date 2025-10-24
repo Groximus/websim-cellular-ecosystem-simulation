@@ -792,9 +792,9 @@ export class Organism {
         
         if (!dividingCell) return;
         
-        // Log multicellular formation - only first time
+        // Log multicellular formation - only first time, with organism reference
         if (this.cells.length === 1 && this.environment) {
-            this.environment.logEvent('multicellular', `${this.type} forming multicellular organism`);
+            this.environment.logEvent('multicellular', `${this.type} forming multicellular organism`, this);
         }
         
         // Cell division costs energy (reduced cost)
@@ -868,11 +868,11 @@ export class Organism {
             }
         }
         
-        // Log major growth milestones only
+        // Log major growth milestones only, with organism reference
         if (this.environment) {
             if (this.cells.length === 5 || this.cells.length === 10 || this.cells.length === 15 || 
                 (this.cells.length >= 20 && this.cells.length % 10 === 0)) {
-                this.environment.logEvent('multicellular', `${this.type} grew to ${this.cells.length} cells`);
+                this.environment.logEvent('multicellular', `${this.type} grew to ${this.cells.length} cells`, this);
             }
         }
     }
@@ -917,6 +917,8 @@ export class Organism {
         
         if (this.environment) {
             this.environment.addOrganism(offspring);
+            // Log with organism reference
+            this.environment.logEvent('birth', `${offspring.type} born (gen ${offspring.generation})`, offspring);
         }
     }
     

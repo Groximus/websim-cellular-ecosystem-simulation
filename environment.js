@@ -116,10 +116,7 @@ export class Environment {
         organism.environment = this;
         this.updateOrganismGrid(organism);
         
-        // Log organism creation
-        if (organism.generation > 1) {
-            this.logEvent('birth', `${organism.type} born (gen ${organism.generation})`);
-        }
+        // Log organism creation with organism reference (only for generation > 1, handled in reproduce())
     }
     
     removeOrganism(organism) {
@@ -137,11 +134,11 @@ export class Environment {
             this.decomposeOrganism(organism);
         }
         
-        // Log organism death - only for significant organisms
+        // Log organism death - only for significant organisms, with organism reference
         if (organism.isDead && (organism.cells.length > 3 || organism.generation > 3)) {
             const cellCount = organism.cells.length;
             const multicellText = cellCount > 1 ? ` (${cellCount} cells)` : '';
-            this.logEvent('death', `${organism.type} died at age ${organism.age.toFixed(1)}s${multicellText}`);
+            this.logEvent('death', `${organism.type} died at age ${organism.age.toFixed(1)}s${multicellText}`, organism);
         }
     }
     
@@ -297,7 +294,8 @@ export class Environment {
             }
         }
         
-        this.logEvent('stress', 'Toxin zone appeared in environment');
+        // Store location in event for camera navigation
+        this.logEvent('stress', 'Toxin zone appeared in environment', { x, y, isLocation: true });
     }
     
     // NEW: Toxins naturally degrade
@@ -518,11 +516,12 @@ export class Environment {
         // Called from main.js but we'll define structure here
     }
     
-    logEvent(type, message) {
+    logEvent(type, message, organism = null) {
         this.events.push({
             type,
             message,
-            time: this.simulationTime
+            time: this.simulationTime,
+            organism: organism // Store reference to organism
         });
         
         // Keep only last 100 events
