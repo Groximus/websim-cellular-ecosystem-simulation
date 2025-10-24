@@ -74,7 +74,7 @@ export class Organism {
         this.environment = null;
         
         // NEW: Combat strength bonus for heterotrophs (stronger mechanical force)
-        this.combatStrength = this.type === 'heterotrophic' ? 3.5 : 1.0;
+        this.combatStrength = this.type === 'heterotrophic' ? 0.85 : 1.0;
         // Faster division cadence for heterotrophs
         if (this.type === 'heterotrophic') {
             this.cellDivisionCooldown = 4.5; // require more time between divisions (nerf)
@@ -95,7 +95,7 @@ export class Organism {
             // Slightly lower reproduction threshold for decomposers (they reproduce with less energy)
             reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 330 : 340), // higher threshold slows division
             // Buff heterotroph base maxSpeed substantially so they move faster
-            maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 80 + Math.random() * 20 : 55 + Math.random() * 12),
+            maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 18 + Math.random() * 4 : 55 + Math.random() * 12),
             nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 1.4 : 0.75), // better uptake/use
             mutationRate: 0.05,
             lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 300), // more sustainable
@@ -716,12 +716,12 @@ export class Organism {
     // NEW: Heterotrophic attack siphon vs photosynthetic prey
     attackPrey(prey, dt) {
         if (!prey || prey.isDead) return;
-        const damagePerCell = 0.05 * this.combatStrength; // increased damage
-        const stressPerCell = 2.0 * this.combatStrength;  // increased stress
-        const siphonEnergy = 14 * this.combatStrength;    // faster siphon
+        const damagePerCell = 0.009 * this.combatStrength; // nerfed damage
+        const stressPerCell = 0.4 * this.combatStrength;   // nerfed stress
+        const siphonEnergy = 2.5 * this.combatStrength;    // nerfed siphon
         
         // Damage a subset of prey cells (up to 6 random)
-        const targetCount = Math.min(6, prey.cells.length);
+        const targetCount = Math.min(4, prey.cells.length);
         for (let i = 0; i < targetCount; i++) {
             const idx = Math.floor(Math.random() * prey.cells.length);
             const c = prey.cells[idx];
@@ -733,7 +733,7 @@ export class Organism {
         // Gain nutrients and bolster useful stats; decomposers less bonus than photosynthetic
         const typeBonus = prey.type === 'photosynthetic' ? 1.6 : (prey.type === 'decomposer' ? 1.2 : 1.0);
         this.energy += siphonEnergy * typeBonus * 1.2 * dt;
-        this.energyReserves = Math.min(this.maxEnergyReserves, this.energyReserves + (siphonEnergy * 0.9 * dt));
+        this.energyReserves = Math.min(this.maxEnergyReserves, this.energyReserves + (siphonEnergy * 0.6 * dt));
         
         // Slightly drain local nutrients from prey and add near attacker
         if (this.environment) {
