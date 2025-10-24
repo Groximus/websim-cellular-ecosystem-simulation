@@ -156,31 +156,102 @@ export class Environment {
     
     // NEW: Record complete organism stats at time of death
     recordObituary(organism) {
+        // Capture environmental conditions at death location
+        const localNutrients = this.getFieldValue(this.nutrients, organism.x, organism.y);
+        const localOxygen = this.getFieldValue(this.oxygen, organism.x, organism.y);
+        const localCO2 = this.getFieldValue(this.co2, organism.x, organism.y);
+        const localWaste = this.getFieldValue(this.waste, organism.x, organism.y);
+        const localpH = this.getFieldValue(this.pH, organism.x, organism.y);
+        const localToxins = this.getFieldValue(this.toxins, organism.x, organism.y);
+        
+        // Detailed cell-by-cell breakdown
+        const cellDetails = organism.cells.map((cell, index) => ({
+            index: index,
+            radius: cell.radius,
+            mass: cell.mass,
+            atp: cell.atp,
+            glucose: cell.glucose,
+            oxygen: cell.oxygen,
+            membraneIntegrity: cell.membraneIntegrity,
+            membranePotential: cell.membranePotential,
+            cyclePhase: cell.cyclePhase,
+            cycleProgress: cell.cycleProgress,
+            rosLevel: cell.rosLevel,
+            antioxidants: cell.antioxidants,
+            oxidativeDamage: cell.oxidativeDamage,
+            stressLevel: cell.stressLevel,
+            heatShockProteins: cell.heatShockProteins,
+            isApoptotic: cell.isApoptotic,
+            isDead: cell.isDead,
+            adhesionStrength: cell.adhesionStrength,
+            ecmAround: cell.ecmAround,
+            differentiationLevel: cell.differentiationLevel,
+            cellRole: cell.cellRole,
+            telomereLength: cell.telomereLength,
+            divisionCount: cell.divisionCount,
+            hayflickLimit: cell.hayflickLimit,
+            isSenescent: cell.isSenescent,
+            dnaDamage: cell.dnaDamage,
+            dnaRepairCapacity: cell.dnaRepairCapacity,
+            mutationAccumulation: cell.mutationAccumulation,
+            misfoldedProteins: cell.misfoldedProteins,
+            chaperoneProteins: cell.chaperoneProteins,
+            proteasomeActivity: cell.proteasomeActivity,
+            autophagyLevel: cell.autophagyLevel,
+            damagedOrganelles: cell.damagedOrganelles,
+            metabolicMode: cell.metabolicMode,
+            metabolicEfficiency: cell.metabolicEfficiency,
+            signalingMolecules: cell.signalingMolecules
+        }));
+        
         const obituary = {
             name: organism.name,
             type: organism.type,
             generation: organism.generation,
             age: organism.age,
+            position: { x: organism.x, y: organism.y },
+            velocity: { vx: organism.vx, vy: organism.vy },
             finalEnergy: organism.energy,
             energyReserves: organism.energyReserves,
+            maxEnergyReserves: organism.maxEnergyReserves,
             cellCount: organism.cells.length,
             maxCellsReached: organism.cells.length,
             timeOfDeath: this.simulationTime,
             deathCause: this.determineDeathCause(organism),
             genome: { ...organism.genome },
             achievements: this.getOrganismAchievements(organism),
+            environmentAtDeath: {
+                temperature: this.temperature,
+                lightIntensity: this.lightIntensity,
+                nutrientDensity: this.nutrientDensity,
+                localNutrients: localNutrients,
+                localOxygen: localOxygen,
+                localCO2: localCO2,
+                localWaste: localWaste,
+                localpH: localpH,
+                localToxins: localToxins
+            },
             stats: {
                 totalDivisions: organism.cells.reduce((sum, c) => sum + c.divisionCount, 0),
                 avgTelomere: organism.cells.reduce((sum, c) => sum + c.telomereLength, 0) / organism.cells.length,
                 avgDNADamage: organism.cells.reduce((sum, c) => sum + c.dnaDamage, 0) / organism.cells.length,
+                avgMembraneIntegrity: organism.cells.reduce((sum, c) => sum + c.membraneIntegrity, 0) / organism.cells.length,
+                avgOxidativeDamage: organism.cells.reduce((sum, c) => sum + c.oxidativeDamage, 0) / organism.cells.length,
+                avgStressLevel: organism.cells.reduce((sum, c) => sum + c.stressLevel, 0) / organism.cells.length,
                 senescentCells: organism.cells.filter(c => c.isSenescent).length,
                 apoptoticCells: organism.cells.filter(c => c.isApoptotic).length,
+                deadCells: organism.cells.filter(c => c.isDead).length,
                 huntingSuccess: organism.huntingTarget ? 'Active' : 'None',
                 symbionts: organism.symbioticPartners.length,
                 geneTransfers: organism.geneticExchanges,
                 finalRadius: organism.radius,
-                finalMass: organism.mass
-            }
+                finalMass: organism.mass,
+                baseMetabolicRate: organism.baseMetabolicRate,
+                reproductionThreshold: organism.reproductionThreshold,
+                timeSinceLastDivision: organism.timeSinceLastDivision
+            },
+            cellDetails: cellDetails,
+            nicheAdaptation: { ...organism.nicheAdaptation }
         };
         
         this.obituaries.push(obituary);

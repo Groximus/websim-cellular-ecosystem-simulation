@@ -308,7 +308,9 @@ export class UI {
                 <strong>Name:</strong> ${obituary.name}<br>
                 <strong>Type:</strong> ${obituary.type}<br>
                 <strong>Cause of Death:</strong> ${obituary.deathCause}<br>
-                <strong>Time of Death:</strong> ${obituary.timeOfDeath.toFixed(1)}s
+                <strong>Time of Death:</strong> ${obituary.timeOfDeath.toFixed(1)}s<br>
+                <strong>Position:</strong> (${obituary.position.x.toFixed(1)}, ${obituary.position.y.toFixed(1)})<br>
+                <strong>Velocity:</strong> (${obituary.velocity.vx.toFixed(1)}, ${obituary.velocity.vy.toFixed(1)}) μm/s
             </div>
             
             ${achievementsHtml}
@@ -333,15 +335,23 @@ export class UI {
                 </div>
                 <div class="obituary-stat">
                     <div class="obituary-stat-label">Energy Reserves</div>
-                    <div class="obituary-stat-value">${obituary.energyReserves.toFixed(1)}</div>
+                    <div class="obituary-stat-value">${obituary.energyReserves.toFixed(1)} / ${obituary.maxEnergyReserves}</div>
                 </div>
                 <div class="obituary-stat">
                     <div class="obituary-stat-label">Final Size</div>
                     <div class="obituary-stat-value">${obituary.finalRadius.toFixed(1)}μm</div>
                 </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Final Mass</div>
+                    <div class="obituary-stat-value">${obituary.stats.finalMass.toFixed(3)}</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Time Since Division</div>
+                    <div class="obituary-stat-value">${obituary.stats.timeSinceLastDivision.toFixed(1)}s</div>
+                </div>
             </div>
             
-            <h4 style="margin-top: 1.5rem; margin-bottom: 0.75rem; font-size: 0.9rem; opacity: 0.9;">Cellular Health</h4>
+            <h4 style="margin-top: 1.5rem; margin-bottom: 0.75rem; font-size: 0.9rem; opacity: 0.9;">Cellular Health Averages</h4>
             <div class="obituary-stat-grid">
                 <div class="obituary-stat">
                     <div class="obituary-stat-label">Total Cell Divisions</div>
@@ -356,8 +366,76 @@ export class UI {
                     <div class="obituary-stat-value">${obituary.stats.avgDNADamage.toFixed(1)}</div>
                 </div>
                 <div class="obituary-stat">
+                    <div class="obituary-stat-label">Avg Membrane Integrity</div>
+                    <div class="obituary-stat-value">${(obituary.stats.avgMembraneIntegrity * 100).toFixed(1)}%</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Avg Oxidative Damage</div>
+                    <div class="obituary-stat-value">${obituary.stats.avgOxidativeDamage.toFixed(1)}</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Avg Stress Level</div>
+                    <div class="obituary-stat-value">${obituary.stats.avgStressLevel.toFixed(1)}</div>
+                </div>
+                <div class="obituary-stat">
                     <div class="obituary-stat-label">Senescent Cells</div>
                     <div class="obituary-stat-value">${obituary.stats.senescentCells}</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Apoptotic Cells</div>
+                    <div class="obituary-stat-value">${obituary.stats.apoptoticCells}</div>
+                </div>
+            </div>
+            
+            <h4 style="margin-top: 1.5rem; margin-bottom: 0.75rem; font-size: 0.9rem; opacity: 0.9;">Environmental Conditions at Death</h4>
+            <div class="obituary-stat-grid">
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Temperature</div>
+                    <div class="obituary-stat-value">${obituary.environmentAtDeath.temperature.toFixed(1)}°C</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Light Intensity</div>
+                    <div class="obituary-stat-value">${(obituary.environmentAtDeath.lightIntensity * 100).toFixed(0)}%</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Local Nutrients</div>
+                    <div class="obituary-stat-value">${obituary.environmentAtDeath.localNutrients.toFixed(2)} mM</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Local Oxygen</div>
+                    <div class="obituary-stat-value">${obituary.environmentAtDeath.localOxygen.toFixed(2)} mM</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Local CO₂</div>
+                    <div class="obituary-stat-value">${obituary.environmentAtDeath.localCO2.toFixed(2)} mM</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Local pH</div>
+                    <div class="obituary-stat-value">${obituary.environmentAtDeath.localpH.toFixed(2)}</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Local Waste</div>
+                    <div class="obituary-stat-value">${obituary.environmentAtDeath.localWaste.toFixed(2)} mM</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Local Toxins</div>
+                    <div class="obituary-stat-value">${obituary.environmentAtDeath.localToxins.toFixed(2)}</div>
+                </div>
+            </div>
+            
+            <h4 style="margin-top: 1.5rem; margin-bottom: 0.75rem; font-size: 0.9rem; opacity: 0.9;">Niche Adaptation</h4>
+            <div class="obituary-stat-grid">
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Optimal Temperature</div>
+                    <div class="obituary-stat-value">${obituary.nicheAdaptation.temperature.toFixed(1)}°C</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Optimal pH</div>
+                    <div class="obituary-stat-value">${obituary.nicheAdaptation.pH.toFixed(2)}</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Nutrient Type</div>
+                    <div class="obituary-stat-value">${obituary.nicheAdaptation.nutrientType}</div>
                 </div>
             </div>
             
@@ -375,21 +453,17 @@ export class UI {
                     <div class="obituary-stat-label">Hunting Status</div>
                     <div class="obituary-stat-value">${obituary.stats.huntingSuccess}</div>
                 </div>
-                <div class="obituary-stat">
-                    <div class="obituary-stat-label">Final Mass</div>
-                    <div class="obituary-stat-value">${obituary.stats.finalMass.toFixed(2)}</div>
-                </div>
             </div>
             
             <h4 style="margin-top: 1.5rem; margin-bottom: 0.75rem; font-size: 0.9rem; opacity: 0.9;">Genome</h4>
             <div class="obituary-stat-grid">
                 <div class="obituary-stat">
                     <div class="obituary-stat-label">Metabolic Rate</div>
-                    <div class="obituary-stat-value">${obituary.genome.metabolicRate.toFixed(2)}</div>
+                    <div class="obituary-stat-value">${obituary.genome.metabolicRate.toFixed(3)}</div>
                 </div>
                 <div class="obituary-stat">
                     <div class="obituary-stat-label">Nutrient Efficiency</div>
-                    <div class="obituary-stat-value">${obituary.genome.nutrientEfficiency.toFixed(2)}</div>
+                    <div class="obituary-stat-value">${obituary.genome.nutrientEfficiency.toFixed(3)}</div>
                 </div>
                 <div class="obituary-stat">
                     <div class="obituary-stat-label">Max Speed</div>
@@ -399,6 +473,71 @@ export class UI {
                     <div class="obituary-stat-label">Lifespan</div>
                     <div class="obituary-stat-value">${obituary.genome.lifespan.toFixed(0)}s</div>
                 </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Max Cells</div>
+                    <div class="obituary-stat-value">${obituary.genome.maxCells}</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Cell Division Threshold</div>
+                    <div class="obituary-stat-value">${obituary.genome.cellDivisionThreshold.toFixed(1)}</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Reproduction Threshold</div>
+                    <div class="obituary-stat-value">${obituary.genome.reproductionThreshold.toFixed(1)}</div>
+                </div>
+                <div class="obituary-stat">
+                    <div class="obituary-stat-label">Mutation Rate</div>
+                    <div class="obituary-stat-value">${(obituary.genome.mutationRate * 100).toFixed(1)}%</div>
+                </div>
+            </div>
+            
+            <h4 style="margin-top: 1.5rem; margin-bottom: 0.75rem; font-size: 0.9rem; opacity: 0.9;">Individual Cell Details (${obituary.cellDetails.length} cells)</h4>
+            <div style="max-height: 400px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.1); padding: 0.75rem; background: rgba(0,0,0,0.2);">
+                ${obituary.cellDetails.map(cell => `
+                    <div style="margin-bottom: 1rem; padding: 0.5rem; background: rgba(255,255,255,0.03); border-left: 3px solid ${
+                        cell.isDead ? '#ff4444' : 
+                        cell.isApoptotic ? '#ff8844' : 
+                        cell.isSenescent ? '#ffaa44' : '#44ff44'
+                    };">
+                        <div style="font-weight: bold; margin-bottom: 0.5rem;">Cell ${cell.index + 1} ${
+                            cell.isDead ? '[DEAD]' : 
+                            cell.isApoptotic ? '[APOPTOTIC]' : 
+                            cell.isSenescent ? '[SENESCENT]' : ''
+                        }</div>
+                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.25rem; font-size: 0.75rem;">
+                            <div>ATP: ${cell.atp.toFixed(1)}</div>
+                            <div>Glucose: ${cell.glucose.toFixed(2)}</div>
+                            <div>O₂: ${cell.oxygen.toFixed(3)}</div>
+                            <div>Membrane: ${(cell.membraneIntegrity * 100).toFixed(1)}%</div>
+                            <div>Potential: ${cell.membranePotential.toFixed(1)} mV</div>
+                            <div>Cycle: ${cell.cyclePhase} (${(cell.cycleProgress * 100).toFixed(0)}%)</div>
+                            <div>ROS: ${cell.rosLevel.toFixed(1)}</div>
+                            <div>Antioxidants: ${cell.antioxidants.toFixed(1)}</div>
+                            <div>Ox. Damage: ${cell.oxidativeDamage.toFixed(1)}</div>
+                            <div>Stress: ${cell.stressLevel.toFixed(1)}</div>
+                            <div>HSPs: ${cell.heatShockProteins.toFixed(1)}</div>
+                            <div>Adhesion: ${(cell.adhesionStrength * 100).toFixed(0)}%</div>
+                            <div>ECM: ${cell.ecmAround.toFixed(1)}</div>
+                            <div>Role: ${cell.cellRole}</div>
+                            <div>Differ.: ${(cell.differentiationLevel * 100).toFixed(0)}%</div>
+                            <div>Telomere: ${cell.telomereLength.toFixed(1)}</div>
+                            <div>Divisions: ${cell.divisionCount}/${cell.hayflickLimit}</div>
+                            <div>DNA Dmg: ${cell.dnaDamage.toFixed(1)}</div>
+                            <div>DNA Repair: ${(cell.dnaRepairCapacity * 100).toFixed(0)}%</div>
+                            <div>Mutations: ${cell.mutationAccumulation.toFixed(1)}</div>
+                            <div>Misfolded: ${cell.misfoldedProteins.toFixed(1)}</div>
+                            <div>Chaperones: ${cell.chaperoneProteins.toFixed(1)}</div>
+                            <div>Proteasome: ${(cell.proteasomeActivity * 100).toFixed(0)}%</div>
+                            <div>Autophagy: ${cell.autophagyLevel.toFixed(1)}</div>
+                            <div>Dmg. Org.: ${cell.damagedOrganelles.toFixed(1)}</div>
+                            <div>Metabolism: ${cell.metabolicMode}</div>
+                            <div>Met. Eff.: ${(cell.metabolicEfficiency * 100).toFixed(0)}%</div>
+                            <div>Signals: ${cell.signalingMolecules.toFixed(1)}</div>
+                            <div>Radius: ${cell.radius.toFixed(1)}μm</div>
+                            <div>Mass: ${cell.mass.toFixed(4)}</div>
+                        </div>
+                    </div>
+                `).join('')}
             </div>
         `;
         
