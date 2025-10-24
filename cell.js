@@ -350,19 +350,13 @@ export class Cell {
         
         // NEW: Nutrient-supported stress healing when resources are sufficient
         if (this.glucose > 1 && this.atp > 30) {
-            const extNut = environment ? environment.getFieldValue(environment.nutrients, x, y) : 0;
-            const extO2 = environment ? environment.getFieldValue(environment.oxygen, x, y) : 0;
-            const support = (Math.min(this.antioxidants,50)*0.02) + (this.ecmAround*0.006) + (this.heatShockProteins*0.004) +
-                            (this.chaperoneProteins*0.003) + (this.proteasomeActivity*0.02) + (this.dnaRepairCapacity*0.02) +
-                            ((this.organism?.energyReserves||0)*0.001) + (extNut*0.01) + (extO2*0.02);
-            const heal = Math.min(2.0, support) * dt;
+            const heal = (Math.min(this.antioxidants, 50) * 0.02 + this.ecmAround * 0.005 + (this.organism?.energyReserves || 0) * 0.001) * dt;
             this.stressLevel = Math.max(0, this.stressLevel - heal);
-            this.oxidativeDamage = Math.max(0, this.oxidativeDamage - heal * 0.6);
-            this.dnaDamage = Math.max(0, this.dnaDamage - heal * 0.3);
-            this.membraneIntegrity = Math.min(1, this.membraneIntegrity + heal * 0.015);
-            this.rosLevel = Math.max(0, this.rosLevel - heal * 0.35);
-            this.atp -= heal * 0.5;
-            this.glucose -= heal * 0.12;
+            this.oxidativeDamage = Math.max(0, this.oxidativeDamage - heal * 0.5);
+            this.membraneIntegrity = Math.min(1, this.membraneIntegrity + heal * 0.01);
+            this.rosLevel = Math.max(0, this.rosLevel - heal * 0.3);
+            this.atp -= heal * 0.4;
+            this.glucose -= heal * 0.1;
         }
     }
     

@@ -25,7 +25,6 @@
         <div class="main-content">
             <div class="canvas-container">
                 <canvas id="simulationCanvas"></canvas>
-                <div id="countdownOverlay">3</div>
                 <div class="canvas-controls">
                     <button id="zoomIn">+</button>
                     <button id="zoomOut">-</button>
@@ -34,14 +33,9 @@
             </div>
             
             <div class="sidebar">
-                <div class="player-control-blurb">
-                    <h3>CELL CONTROL</h3>
-                    <p>Click a cell and control it with WASD.</p>
-                </div>
-                
                 <div class="control-panel">
                     <h3>Simulation Controls</h3>
-                    <button id="playPause" class="primary">Play</button>
+                    <button id="playPause" class="primary">Pause</button>
                     <button id="reset">Reset</button>
                     <label>
                         Speed: <span id="speedValue">1.0x</span>
@@ -95,7 +89,7 @@
             
             <h3>Organism Types</h3>
             <ul>
-                <li><strong>Photosynthetic (Green):</strong> Like algae or cyanobacteria. Use light and CO₂ to produce energy through photosynthesis. Release O₂ as a byproduct. Photosynthetic pathways have enhanced energy yield in this simulation.</li>
+                <li><strong>Photosynthetic (Green):</strong> Like algae or cyanobacteria. Use light and CO₂ to produce energy through photosynthesis. Release O₂ as a byproduct.</li>
                 <li><strong>Heterotrophic (Red):</strong> Like bacteria or protozoa. Consume nutrients from the environment and other organisms. Require O₂ for efficient metabolism.</li>
                 <li><strong>Decomposer (Brown):</strong> Break down waste products and dead organic matter, recycling nutrients back into the ecosystem.</li>
             </ul>
@@ -106,7 +100,7 @@
                 <li><strong>Photosynthesis:</strong> Light-dependent CO₂ fixation with O₂ production</li>
                 <li><strong>Cell Cycle:</strong> G1, S, G2, M phases with checkpoints</li>
                 <li><strong>Oxidative Stress:</strong> ROS production, antioxidant defense, cellular damage</li>
-                <li><strong>Apoptosis:</strong> Programmed cell death triggered by damage or stress — cells undergoing apoptosis follow an orderly collapse (chromatin condensation, membrane blebbing) and become persistent dead corpses rather than instantly vanishing; these apoptotic/dead cells remain in the environment as nutrient resources and can be consumed by decomposers or scavengers. <em>Visual note:</em> apoptotic cells do not shrink in size.</li>
+                <li><strong>Apoptosis:</strong> Programmed cell death triggered by damage or stress — cells undergoing apoptosis follow an orderly collapse (chromatin condensation, membrane blebbing, shrinkage) and become persistent dead corpses rather than instantly vanishing; these apoptotic/dead cells remain in the environment as nutrient resources and can be consumed by decomposers or scavengers, contributing to recycling in the ecosystem.</li>
                 <li><strong>Cell-Cell Communication:</strong> Gap junctions, paracrine signaling, contact inhibition</li>
                 <li><strong>Membrane Potential:</strong> Na⁺/K⁺ ATPase pumps maintain electrical gradients</li>
                 <li><strong>Differentiation:</strong> Cells specialize into protective, metabolic, or structural roles</li>
@@ -143,23 +137,6 @@
             </ul>
             <p>Cells can differentiate into specialized roles based on position and signaling, creating division of labor.</p>
             
-            <h3>Reproduction & Aging Effects</h3>
-            <ul>
-                <li>Cells in older organisms divide less and progress through the cycle more slowly; aging raises mV and accelerates membrane decline.</li>
-                <li>DNA damage and misfolded proteins suppress cyclins, slow phase progression, and directly weaken membranes.</li>
-                <li>Photosynthetic cells reproduce more slowly and require higher energy thresholds.</li>
-                <li>Severe damage (high misfolded/DNA) greatly reduces division readiness and increases membrane failure risk.</li>
-            </ul>
-            
-            <h3>Senescence</h3>
-            <p>Senescent cells are aged or highly damaged cells that permanently stop dividing (replicative or stress-induced senescence). They remain metabolically active, often with:</p>
-            <ul>
-                <li>Short telomeres or high division counts (Hayflick limit)</li>
-                <li>Elevated stress, oxidative damage, and altered membrane stability</li>
-                <li>Secretion of inflammatory signals (SASP) that influence neighbors</li>
-                <li>Eventual progression to apoptosis under chronic stress</li>
-            </ul>
-            
             <h3>Controls</h3>
             <ul>
                 <li><strong>Click & Drag:</strong> Pan the camera</li>
@@ -178,19 +155,6 @@
             
             <h3>Genetic Evolution</h3>
             <p>Each organism has a genome that affects metabolic rate, reproduction threshold, speed, efficiency, and lifespan. When reproducing, mutations can occur, allowing natural selection over generations.</p>
-            <h3>Cell Stats Glossary</h3>
-            <ul>
-                <li>Cycle: Cell cycle phase (G1 growth, S DNA synthesis, G2 prep, M mitosis); progress shows completion %</li>
-                <li>mV: Membrane potential in millivolts; more negative = healthier gradients</li>
-                <li>ROS: Reactive Oxygen Species; high values damage membranes and DNA</li>
-                <li>HSPs: Heat Shock Proteins; protective chaperones that reduce stress/damage</li>
-                <li>Role: Cell specialization (general, metabolic, protective, structural)</li>
-                <li>ECM: Extracellular Matrix around the cell; improves adhesion and stability</li>
-                <li>Telomere: End-cap length of chromosomes; short telomeres reduce repair/division</li>
-                <li>DNA Damage / Mutation: Current damage vs permanent changes impairing function</li>
-                <li>Misfolded: Misfolded protein load; high values reduce efficiency and raise stress</li>
-                <li>Metabolism: Oxidative (efficient, needs O₂) vs Glycolytic (less efficient, low O₂ or rapid division)</li>
-            </ul>
         </div>
     </div>
     

@@ -297,6 +297,16 @@ export class UI {
         const detailContainer = document.getElementById('obituaryDetail');
         const contentContainer = document.getElementById('obituaryDetailContent');
         
+        // Guard missing fields to avoid TypeError
+        obituary.stats = obituary.stats || {};
+        obituary.environmentAtDeath = obituary.environmentAtDeath || {};
+        obituary.genome = obituary.genome || {};
+        obituary.nicheAdaptation = obituary.nicheAdaptation || {};
+        obituary.velocity = obituary.velocity || { vx: 0, vy: 0 };
+        obituary.position = obituary.position || { x: 0, y: 0 };
+        obituary.achievements = obituary.achievements || [];
+        obituary.cellDetails = obituary.cellDetails || [];
+        
         const achievementsHtml = obituary.achievements.length > 0 
             ? `<div style="margin-top: 1rem; padding: 0.75rem; background: rgba(255, 215, 0, 0.1); border: 1px solid rgba(255, 215, 0, 0.3); border-radius: 4px;">
             <strong>🏆 Achievements:</strong> ${obituary.achievements.join(', ')}

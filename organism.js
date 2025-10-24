@@ -160,7 +160,6 @@ export class Organism {
         for (const cell of this.cells) {
             cell.update(dt, this.environment, this.x, this.y, this);
         }
-        this.removeApoptoticCells(); // ensure compromised cells are cleaned up without killing the organism
         
         // NEW: Handle cell-cell mechanical interactions
         this.handleCellularMechanics(dt);
