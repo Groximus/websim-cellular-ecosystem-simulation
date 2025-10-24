@@ -512,7 +512,7 @@ export class Organism {
         const maxPhotosynthesis = Math.min(lightEnergy * 0.10, co2Available * 3.0); // higher efficiency and CO2 cap
         
         if (maxPhotosynthesis > 0) {
-            this.energy += maxPhotosynthesis * this.cells.length * 1.9; // stronger ATP yield
+            this.energy += maxPhotosynthesis * this.cells.length * 1.4; // stronger ATP yield
             
             // Consume CO2
             this.environment.modifyFieldValue(
@@ -525,7 +525,7 @@ export class Organism {
             this.environment.modifyFieldValue(
                 this.environment.oxygen,
                 this.x, this.y,
-                maxPhotosynthesis * 2.2 * dt
+                maxPhotosynthesis * 1.0 * dt
             );
             
             // NEW: Create photosynthesis particle effects
