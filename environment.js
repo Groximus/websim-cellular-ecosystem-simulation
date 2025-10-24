@@ -531,10 +531,10 @@ export class Environment {
         this.diffuseField(this.nutrients, diffusionRate * 0.5);
         this.diffuseField(this.oxygen, diffusionRate * 2.0);
         this.diffuseField(this.co2, diffusionRate * 1.8);
-        this.diffuseField(this.waste, diffusionRate * 0.3);
+        this.diffuseField(this.waste, diffusionRate * 0.8); // increased to spread like osmosis
         this.diffuseField(this.pH, diffusionRate * 0.2);
         this.diffuseField(this.signalingMolecules, diffusionRate * 1.5);
-        this.diffuseField(this.toxins, diffusionRate * 0.4); // NEW: Toxin diffusion
+        this.diffuseField(this.toxins, diffusionRate * 0.4);
         
         this.degradeSignals(dt);
     }

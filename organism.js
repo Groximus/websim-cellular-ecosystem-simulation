@@ -421,6 +421,14 @@ export class Organism {
         this.updatePhysicalProperties();
     }
     
+    // NEW: Remove a cell from the organism immediately
+    removeCell(cell) {
+        const idx = this.cells.indexOf(cell);
+        if (idx !== -1) this.cells.splice(idx, 1);
+        this.updatePhysicalProperties();
+        if (this.cells.length === 0) this.isDead = true;
+    }
+    
     metabolize(dt) {
         if (!this.environment) return;
         
@@ -517,8 +525,8 @@ export class Organism {
         // Decomposers break down waste and dead organic matter
         const waste = this.environment.getFieldValue(this.environment.waste, this.x, this.y);
         if (waste > 0.2) {
-            // Nerfed decomposition: slower rate and lower energy yield to prevent rapid expansion
-            const decompositionRate = 1.2 * dt * this.cells.length * tempFactor;
+            // More persistent waste: slower consumption rate
+            const decompositionRate = 0.7 * dt * this.cells.length * tempFactor; // was 1.2
             const consumed = Math.min(waste, decompositionRate);
             this.environment.modifyFieldValue(this.environment.waste, this.x, this.y, -consumed);
             // Lower conversion efficiency

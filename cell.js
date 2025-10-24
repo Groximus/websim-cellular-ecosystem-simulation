@@ -668,10 +668,10 @@ export class Cell {
     // NEW: Maintain membrane potential through ion pumps
     maintainIonGradients(dt) {
         if (!this.sodiumPumpsActive || this.atp < 5) {
-            // Pumps fail without ATP - gradients collapse
+            // Pumps fail without ATP - gradients collapse (slower depolarization)
             this.intracellularNa += 2 * dt;
             this.intracellularK -= 2 * dt;
-            this.membranePotential += 25 * dt; // faster depolarization when pumps fail
+            this.membranePotential += 12 * dt; // reduced from 25 to make mV harder to decrease
         } else {
             // Na+/K+ ATPase: 3 Na+ out, 2 K+ in, 1 ATP consumed
             const pumpRate = 5 * dt * this.membraneIntegrity;
@@ -691,9 +691,9 @@ export class Cell {
             const gradientQuality = (140 - this.intracellularNa) / 140;
             this.membranePotential = -70 * gradientQuality;
             // Strong depolarization from damage/misfolding/stress/oxidative damage
-            const depolFromDamage = ((this.misfoldedProteins + this.dnaDamage) * 0.2
-                                    + this.stressLevel * 0.05
-                                    + this.oxidativeDamage * 0.03) * dt;
+            const depolFromDamage = ((this.misfoldedProteins + this.dnaDamage) * 0.1
+                                    + this.stressLevel * 0.025
+                                    + this.oxidativeDamage * 0.015) * dt; // halved impact
             this.membranePotential += depolFromDamage;
         }
         
@@ -907,8 +907,9 @@ export class Cell {
             this.isDead = true;
             this.isApoptotic = false;
             this.atp = 0;
-            if (this.organism && typeof this.organism.applyCellDeathHealing === 'function') {
-                this.organism.applyCellDeathHealing(this);
+            // Immediately remove the cell from the organism
+            if (this.organism && typeof this.organism.removeCell === 'function') {
+                this.organism.removeCell(this);
             }
             return;
         }
@@ -1048,9 +1049,9 @@ export class Cell {
         
         this.telomereLength = Math.max(0, this.telomereLength);
 
-        // Age-driven MV rise: older cells depolarize progressively
+        // Age-driven MV rise: older cells depolarize progressively (slower)
         const ageMV = Math.min(1, this.age / 100);
-        this.membranePotential += 3 * ageMV * dt;
+        this.membranePotential += 1 * ageMV * dt; // reduced from 3
 
         // NEW: Age-driven health decline
         const ageFactor = Math.min(1, this.age / 100); // scales up with age; 100s is old
@@ -1066,7 +1067,8 @@ export class Cell {
             this.atp -= 8*k; this.membraneIntegrity -= 0.05*k; this.metabolicEfficiency = Math.max(0.3, this.metabolicEfficiency - 0.03*k);
             this.antioxidants = Math.max(0, this.antioxidants - 2*k); this.heatShockProteins = Math.max(0, this.heatShockProteins - 2.5*k); this.chaperoneProteins = Math.max(0, this.chaperoneProteins - 2.0*k);
             this.proteasomeActivity = Math.max(0.2, this.proteasomeActivity - 0.02*k); this.adhesionStrength = Math.max(0, this.adhesionStrength - 0.02*k); this.ecmAround = Math.max(0, this.ecmAround - 0.5*k);
-            this.membranePotential = Math.min(0, this.membranePotential + 10*k); this.dnaDamage += 2.5*k; this.misfoldedProteins += 3.0*k; this.damagedOrganelles += 1.5*k; this.apoptoticSignals += 5.0*k;
+            this.membranePotential = Math.min(0, this.membranePotential + 4*k); // reduced from 10*k
+            this.dnaDamage += 2.5*k; this.misfoldedProteins += 3.0*k; this.damagedOrganelles += 1.5*k; this.apoptoticSignals += 5.0*k;
         }
     }
     
