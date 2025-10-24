@@ -547,8 +547,8 @@ export class Environment {
         } else if (organism.type === 'photosynthetic') {
             toxinFactor = 3.0;
         } else if (organism.type === 'heterotrophic') {
-            // Slightly more resistant to toxins (buff)
-            toxinFactor = 0.02;
+            // Buff heterotroph resistance substantially
+            toxinFactor = 0.03;
         }
 
         // If organism is a decomposer, skip toxin damage entirely (they are unaffected)
@@ -565,7 +565,7 @@ export class Environment {
         }
         // Scale waste effects per type (decomposers resist waste strongly)
         // Also reduce waste sensitivity for heterotrophs (more tolerant)
-        const wasteFactor = (organism.type === 'decomposer') ? 0.1 : (organism.type === 'heterotrophic' ? 0.6 : 1.0);
+        const wasteFactor = (organism.type === 'decomposer') ? 0.1 : (organism.type === 'heterotrophic' ? 0.25 : 1.0);
         if (wasteLevel > 0.2) {
             for (const cell of organism.cells) {
                 cell.rosLevel += wasteLevel * 2.5 * wasteFactor * dt;

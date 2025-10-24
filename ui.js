@@ -235,7 +235,6 @@ export class UI {
             <div><strong>Gene Transfers:</strong> ${info.geneTransfers}</div>
             <div><strong>Avg Telomere:</strong> ${info.avgTelomere}</div>
             <div><strong>DNA Damage:</strong> ${info.dnaDamage}</div>
-            <div><strong>Avg O₂ (cells):</strong> ${info.avgOxygen}</div>
             ${cellDetails}
             <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1);">
                 <strong>Genome:</strong><br>

@@ -889,7 +889,7 @@ export class Cell {
             const damageRate = (this.rosLevel - 10) * 0.01 * dt;
             this.oxidativeDamage += damageRate;
             this.membraneIntegrity -= damageRate * 0.1;
-            this.apoptoticSignals += damageRate * (this.type === 'heterotrophic' ? 1.0 : 2); // Heterotrophs accumulate slower
+            this.apoptoticSignals += damageRate * 2; // Damage triggers apoptosis
         }
         
         // Antioxidant regeneration (requires ATP and nutrients)
@@ -964,7 +964,7 @@ export class Cell {
         // IMPROVEMENT: Membrane rupture causes rapid ATP loss
         if (this.membraneIntegrity < 0.2) {
             this.atp -= (this.type === 'heterotrophic' ? 7 : 10) * dt; // less leakage for heterotrophs
-            this.apoptoticSignals += (this.type === 'heterotrophic' ? 2.0 : 5) * dt; // further reduced trigger for heterotrophs
+            this.apoptoticSignals += (this.type === 'heterotrophic' ? 3.5 : 5) * dt; // reduced trigger
         }
     }
     
@@ -1301,9 +1301,9 @@ export class Cell {
         // 2. Severe membrane damage
         // 3. Accumulated apoptotic signals
         // 4. Low ATP for extended period (cellular stress)
-        const oxThresh = (this.type === 'heterotrophic') ? 85 : 50;
-        const memThresh = (this.type === 'heterotrophic') ? 0.08 : 0.15;
-        const apoThresh = (this.type === 'heterotrophic') ? 180 : 100;
+        const oxThresh = (this.type === 'heterotrophic') ? 60 : 50;
+        const memThresh = (this.type === 'heterotrophic') ? 0.12 : 0.15;
+        const apoThresh = (this.type === 'heterotrophic') ? 130 : 100;
         if (this.oxidativeDamage > oxThresh || 
             this.membraneIntegrity < memThresh || 
             this.apoptoticSignals > apoThresh) {

@@ -61,9 +61,6 @@ export class Organism {
         // NEW: Population-level genetics
         this.geneticDiversity = 1.0;
         
-        // NEW: High energy boost factor
-        this.highEnergyBoost = 0;
-        
         // Metabolism constants - now derived from genome
         this.baseMetabolicRate = this.genome.metabolicRate;
         this.reproductionThreshold = this.genome.reproductionThreshold;
@@ -77,10 +74,10 @@ export class Organism {
         this.environment = null;
         
         // NEW: Combat strength bonus for heterotrophs (stronger mechanical force)
-        this.combatStrength = this.type === 'heterotrophic' ? 1.25 : 1.0;
+        this.combatStrength = this.type === 'heterotrophic' ? 3.5 : 1.0;
         // Faster division cadence for heterotrophs
         if (this.type === 'heterotrophic') {
-            this.cellDivisionCooldown = 4.0; // slightly faster division cadence (buff)
+            this.cellDivisionCooldown = 4.5; // require more time between divisions (nerf)
         }
         // Slower division cadence for decomposers
         if (this.type === 'decomposer') {
@@ -98,7 +95,7 @@ export class Organism {
             // Slightly lower reproduction threshold for decomposers (they reproduce with less energy)
             reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 330 : 340), // higher threshold slows division
             // Buff heterotroph base maxSpeed substantially so they move faster
-            maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 34 + Math.random() * 8 : 55 + Math.random() * 12),
+            maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 80 + Math.random() * 20 : 55 + Math.random() * 12),
             nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 1.4 : 0.75), // better uptake/use
             mutationRate: 0.05,
             lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 300), // more sustainable
@@ -190,21 +187,6 @@ export class Organism {
         // Update all cells (pass organism reference for cell-cell interactions)
         for (const cell of this.cells) {
             cell.update(dt, this.environment, this.x, this.y, this);
-        }
-        
-        // NEW: Cap energy and apply high-energy bonuses for heterotrophs
-        this.energy = Math.min(this.energy, 2000);
-        if (this.type === 'heterotrophic' && this.energy > 500) {
-            this.highEnergyBoost = (this.energy - 500) / 1500; // 0..1
-            const k = (0.8 + 1.2 * this.highEnergyBoost) * dt;
-            for (const c of this.cells) {
-                c.rosLevel = Math.max(0, c.rosLevel - 3.0 * k);
-                c.stressLevel = Math.max(0, c.stressLevel - 2.5 * k);
-                c.dnaDamage = Math.max(0, c.dnaDamage - 1.8 * k);
-                if (this.highEnergyBoost > 0.5) c.contactInhibited = false;
-            }
-        } else {
-            this.highEnergyBoost = 0;
         }
         
         // NEW: Decomposers become slightly stronger with age
@@ -644,7 +626,7 @@ export class Organism {
         // Active transport of glucose across membrane
         
         // Photosynthetic are more nutrient hungry; heterotrophs less
-        const uptakeMultiplier = this.type === 'photosynthetic' ? 2.2 : (this.type === 'heterotrophic' ? 0.9 : 1.0);
+        const uptakeMultiplier = this.type === 'photosynthetic' ? 2.2 : (this.type === 'heterotrophic' ? 0.8 : 1.0);
         const nutrients = this.environment.getFieldValue(
             this.environment.nutrients,
             this.x, this.y
@@ -661,7 +643,7 @@ export class Organism {
                 -consumed
             );
             
-            this.energy += consumed * (this.type === 'heterotrophic' ? 5.5 : 4.2) * this.genome.nutrientEfficiency;
+            this.energy += consumed * (this.type === 'heterotrophic' ? 5.0 : 4.2) * this.genome.nutrientEfficiency;
             
             // NEW: Create consumption particle effects
             if (this.environment.renderer && consumed > 0.5 && Math.random() < 0.2) {
@@ -734,12 +716,12 @@ export class Organism {
     // NEW: Heterotrophic attack siphon vs photosynthetic prey
     attackPrey(prey, dt) {
         if (!prey || prey.isDead) return;
-        const damagePerCell = 0.022 * this.combatStrength; // slight damage buff
-        const stressPerCell = 0.8 * this.combatStrength;   // unchanged stress
-        const siphonEnergy = 6.5 * this.combatStrength;    // slight siphon buff
+        const damagePerCell = 0.05 * this.combatStrength; // increased damage
+        const stressPerCell = 2.0 * this.combatStrength;  // increased stress
+        const siphonEnergy = 14 * this.combatStrength;    // faster siphon
         
         // Damage a subset of prey cells (up to 6 random)
-        const targetCount = Math.min(4, prey.cells.length);
+        const targetCount = Math.min(6, prey.cells.length);
         for (let i = 0; i < targetCount; i++) {
             const idx = Math.floor(Math.random() * prey.cells.length);
             const c = prey.cells[idx];
@@ -751,7 +733,7 @@ export class Organism {
         // Gain nutrients and bolster useful stats; decomposers less bonus than photosynthetic
         const typeBonus = prey.type === 'photosynthetic' ? 1.6 : (prey.type === 'decomposer' ? 1.2 : 1.0);
         this.energy += siphonEnergy * typeBonus * 1.2 * dt;
-        this.energyReserves = Math.min(this.maxEnergyReserves, this.energyReserves + (siphonEnergy * 0.6 * dt));
+        this.energyReserves = Math.min(this.maxEnergyReserves, this.energyReserves + (siphonEnergy * 0.9 * dt));
         
         // Slightly drain local nutrients from prey and add near attacker
         if (this.environment) {
@@ -788,77 +770,32 @@ export class Organism {
         );
         
         if (oxygen > 0.01 && this.energy > 10) {
-            // Heterotrophs require more oxygen and are weaker if it's low
-            if (this.type === 'heterotrophic') {
-                // High O2 zone: efficient respiration and higher gain
-                if (oxygen > 0.25) {
-                    const respirationRate = 1.2 * dt * this.cells.length * tempFactor;
-                    const oxygenUsed = Math.min(oxygen * 0.15, respirationRate);
-                    this.environment.modifyFieldValue(this.environment.oxygen, this.x, this.y, -oxygenUsed);
-                    this.environment.modifyFieldValue(this.environment.co2, this.x, this.y, oxygenUsed * 1.0);
-                    this.environment.modifyFieldValue(this.environment.waste, this.x, this.y, oxygenUsed * 0.18);
-                    this.energy += oxygenUsed * 3.8; // boosted aerobic yield for heterotrophs
-                // Moderate O2: reduced efficiency and mild stress
-                } else if (oxygen > 0.1) {
-                    const respirationRate = 0.8 * dt * this.cells.length * tempFactor;
-                    const oxygenUsed = Math.min(oxygen * 0.1, respirationRate);
-                    this.environment.modifyFieldValue(this.environment.oxygen, this.x, this.y, -oxygenUsed);
-                    this.environment.modifyFieldValue(this.environment.co2, this.x, this.y, oxygenUsed * 0.9);
-                    this.environment.modifyFieldValue(this.environment.waste, this.x, this.y, oxygenUsed * 0.2);
-                    this.energy += oxygenUsed * 2.2; // less efficient
-                    // Mild weakness penalties
-                    for (const cell of this.cells) {
-                        cell.stressLevel += 0.8 * dt;
-                        cell.rosLevel += 0.3 * dt;
-                    }
-                    this.energy -= 0.5 * dt * this.cells.length; // inefficiency cost
-                // Low O2: strong penalties (heterotroph weakness)
-                } else {
-                    // No effective aerobic gain; heterotrophs suffer
-                    for (const cell of this.cells) {
-                        cell.stressLevel += 2.5 * dt;
-                        cell.rosLevel += 1.2 * dt;
-                        cell.membraneIntegrity -= 0.003 * dt;
-                    }
-                    this.energy -= 2.0 * dt * this.cells.length; // heavy inefficiency drain
-                }
-            } else {
-                // Non-heterotroph baseline behavior
-                const respirationRate = 1.0 * dt * this.cells.length * tempFactor;
-                const oxygenUsed = Math.min(oxygen * 0.1, respirationRate);
-                
-                // Consume O2
-                this.environment.modifyFieldValue(
-                    this.environment.oxygen,
-                    this.x, this.y,
-                    -oxygenUsed
-                );
-                
-                // Produce CO2
-                this.environment.modifyFieldValue(
-                    this.environment.co2,
-                    this.x, this.y,
-                    oxygenUsed * 0.9
-                );
-                
-                // Produce waste products
-                this.environment.modifyFieldValue(
-                    this.environment.waste,
-                    this.x, this.y,
-                    oxygenUsed * 0.15 // increased by 50% (was 0.1)
-                );
-                
-                // Gain energy (ATP) - aerobic is efficient
-                this.energy += oxygenUsed * (this.type === 'heterotrophic' ? 3.3 : 3);
-            }
-        } else if (this.type === 'heterotrophic') {
-            // Extremely low oxygen: apply strong weakness even if no aerobic resp.
-            for (const cell of this.cells) {
-                cell.stressLevel += 3.0 * dt;
-                cell.rosLevel += 1.5 * dt;
-                cell.membraneIntegrity -= 0.004 * dt;
-            }
-            this.energy -= 2.5 * dt * this.cells.length;
+            const respirationRate = 1.0 * dt * this.cells.length * tempFactor;
+            const oxygenUsed = Math.min(oxygen * 0.1, respirationRate);
+            
+            // Consume O2
+            this.environment.modifyFieldValue(
+                this.environment.oxygen,
+                this.x, this.y,
+                -oxygenUsed
+            );
+            
+            // Produce CO2
+            this.environment.modifyFieldValue(
+                this.environment.co2,
+                this.x, this.y,
+                oxygenUsed * 0.9
+            );
+            
+            // Produce waste products
+            this.environment.modifyFieldValue(
+                this.environment.waste,
+                this.x, this.y,
+                oxygenUsed * 0.15 // increased by 50% (was 0.1)
+            );
+            
+            // Gain energy (ATP) - aerobic is efficient
+            this.energy += oxygenUsed * 3;
         }
     }
     
@@ -928,19 +865,14 @@ export class Organism {
     // NEW: Multicellular growth through cell division
     attemptCellDivision() {
         if (this.cells.length >= this.genome.maxCells) return;
-        // NEW: Relax energy and cooldown thresholds with boost
-        let minEnergy = this.genome.cellDivisionThreshold;
-        if (this.highEnergyBoost > 0) minEnergy *= (1 - 0.5 * this.highEnergyBoost);
-        if (this.energy < minEnergy) return;
-        const cd = this.cellDivisionCooldown * (1 - 0.4 * this.highEnergyBoost);
-        if (this.timeSinceLastDivision < cd) return;
+        if (this.energy < this.genome.cellDivisionThreshold) return;
+        if (this.timeSinceLastDivision < this.cellDivisionCooldown) return;
         
         // Find a cell ready for division (more lenient conditions)
         let dividingCell = null;
         for (const cell of this.cells) {
             const psPenalty = (this.type === 'photosynthetic' && cell.age > 50 && cell.misfoldedProteins > 200 && cell.dnaDamage > 10);
-            const minIntegrity = 0.5 * (1 - 0.5 * this.highEnergyBoost);
-            if (((cell.readyForDivision || cell.atp > (psPenalty ? 100 : 80)) && !cell.isApoptotic && cell.membraneIntegrity > minIntegrity)) {
+            if (((cell.readyForDivision || cell.atp > (psPenalty ? 100 : 80)) && !cell.isApoptotic && cell.membraneIntegrity > 0.5)) {
                 dividingCell = cell;
                 break;
             }
@@ -1049,13 +981,9 @@ export class Organism {
     }
     
     checkReproduction() {
-        // NEW: Reduce cell requirement and threshold with boost for heterotrophs
-        if (this.type === 'heterotrophic') {
-            const required = Math.max(5, 15 - Math.floor(this.highEnergyBoost * 10));
-            if (this.cells.length < required) return;
-        }
-        const reproThresh = this.reproductionThreshold * (1 - 0.4 * this.highEnergyBoost);
-        if (this.energy > reproThresh) {
+        // Heterotrophics require more cells to divide into a new organism
+        if (this.type === 'heterotrophic' && this.cells.length < 15) return;
+        if (this.energy > this.reproductionThreshold) {
             this.reproduce();
         }
     }
@@ -1204,15 +1132,15 @@ export class Organism {
             const localTox = this.environment.getFieldValue(this.environment.toxins, this.x, this.y);
             const toxGrad = this.sampleToxinGradient();
             // Move along the toxin gradient (toward higher toxins)
-            targetX += toxGrad.x * 300;
-            targetY += toxGrad.y * 300;
+            targetX += toxGrad.x * 150;
+            targetY += toxGrad.y * 150;
             hasTarget = true;
 
             // If toxin level is low locally, bias toward waste gradient as well
             if (localTox < 0.2) {
                 const wasteGrad = this.sampleWasteGradient();
-                targetX += wasteGrad.x * 180;
-                targetY += wasteGrad.y * 180;
+                targetX += wasteGrad.x * 100;
+                targetY += wasteGrad.y * 100;
             }
         }
         
@@ -1430,8 +1358,6 @@ export class Organism {
         const avgDNADamage = this.cells.reduce((sum, c) => sum + c.dnaDamage, 0) / this.cells.length;
         const senescentCells = this.cells.filter(c => c.isSenescent).length;
         const avgAge = this.cells.reduce((sum, c) => sum + c.age, 0) / Math.max(1, this.cells.length); // NEW
-        // NEW: average intracellular oxygen across cells
-        const avgOxygen = this.cells.reduce((sum, c) => sum + c.oxygen, 0) / Math.max(1, this.cells.length);
         
         const avgHunger = this.getAverageHunger();
         
@@ -1451,9 +1377,7 @@ export class Organism {
             geneTransfers: this.geneticExchanges,
             avgTelomere: avgTelomere.toFixed(1),
             dnaDamage: avgDNADamage.toFixed(1),
-            senescent: senescentCells,
-            // NEW: expose average oxygen
-            avgOxygen: avgOxygen.toFixed(3)
+            senescent: senescentCells
         };
     }
 }
