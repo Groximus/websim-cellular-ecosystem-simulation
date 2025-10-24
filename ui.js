@@ -206,6 +206,7 @@ export class UI {
                     Stress: ${cell.stressLevel.toFixed(1)} | HSPs: ${cell.heatShockProteins.toFixed(0)}<br>
                     Role: ${cell.cellRole} (${(cell.differentiationLevel * 100).toFixed(0)}%)<br>
                     ECM: ${cell.ecmAround.toFixed(1)}<br>
+                    Age: ${cell.age.toFixed(1)}s<br>
                     Telomere: ${cell.telomereLength.toFixed(1)} | Divisions: ${cell.divisionCount}/${cell.hayflickLimit}<br>
                     DNA Damage: ${cell.dnaDamage.toFixed(1)} | Mutations: ${cell.mutationAccumulation.toFixed(1)}<br>
                     Misfolded: ${cell.misfoldedProteins.toFixed(1)} | Autophagy: ${cell.autophagyLevel.toFixed(1)}<br>
