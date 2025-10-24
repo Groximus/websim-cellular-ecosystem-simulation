@@ -42,7 +42,7 @@ export class Organism {
         
         // NEW: Cell division tracking
         this.timeSinceLastDivision = 0;
-        this.cellDivisionCooldown = 5;
+        this.cellDivisionCooldown = 6; // slightly slower baseline division
         
         // NEW: Horizontal gene transfer tracking
         this.geneticExchanges = 0;
@@ -74,7 +74,7 @@ export class Organism {
         this.combatStrength = this.type === 'heterotrophic' ? 2.5 : 1.0;
         // Faster division cadence for heterotrophs
         if (this.type === 'heterotrophic') {
-            this.cellDivisionCooldown = 3.5;
+            this.cellDivisionCooldown = 4.5; // require more time between divisions (nerf)
         }
         
         this.updatePhysicalProperties();
@@ -90,7 +90,7 @@ export class Organism {
             mutationRate: 0.05,
             lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 300), // more sustainable
             maxCells: this.type === 'decomposer' ? 3 : (7 + Math.floor(Math.random() * 10)), // larger heterotroph colonies
-            cellDivisionThreshold: this.type === 'photosynthetic' ? 85 : (this.type === 'decomposer' ? 58 : (28)) // divide more easily
+            cellDivisionThreshold: this.type === 'photosynthetic' ? 85 : (this.type === 'decomposer' ? 58 : (38)) // heterotrophs require more energy to divide (nerf)
         };
         
         return baseGenome;
@@ -951,6 +951,8 @@ export class Organism {
     }
     
     checkReproduction() {
+        // Heterotrophics require more cells to divide into a new organism
+        if (this.type === 'heterotrophic' && this.cells.length < 6) return;
         if (this.energy > this.reproductionThreshold) {
             this.reproduce();
         }
