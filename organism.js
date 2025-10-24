@@ -478,9 +478,6 @@ export class Organism {
         
         // All cells perform cellular respiration
         this.cellularRespiration(dt, tempFactor);
-        
-        // NEW: Organism-level energy penalty from hungry cells
-        this.applyHungerImpact(dt);
     }
     
     photosynthesize(dt, tempFactor = 1) {
@@ -651,7 +648,7 @@ export class Organism {
         }
         
         // NEW: Enhanced predation with hunting behavior
-        if (this.huntingTarget && !this.huntingTarget.isDead) {
+        if (this.hhuntingTarget && !this.huntingTarget.isDead) {
             const dist = Math.hypot(this.huntingTarget.x - this.x, this.huntingTarget.y - this.y);
             if (dist < this.radius + this.huntingTarget.radius) {
                 // Successful hunt
@@ -918,10 +915,6 @@ export class Organism {
         newCell.ecmAround = dividingCell.ecmAround * 0.3;
         newCell.adhesionStrength = dividingCell.adhesionStrength;
         
-        // Initialize hunger near organism average
-        const avgHunger = this.cells.reduce((s, c) => s + c.hunger, 0) / Math.max(1, this.cells.length);
-        newCell.hunger = Math.max(0, Math.min(1, avgHunger * (0.95 + Math.random() * 0.1)));
-        
         // Reset division markers
         dividingCell.readyForDivision = false;
         dividingCell.dnaContent = 1;
@@ -974,8 +967,10 @@ export class Organism {
     
     reproduce() {
         // Binary fission with genetic inheritance and mutation
+        
         this.energy -= this.reproductionCost;
         
+        // Create offspring with mutated genome
         const offspring = new Organism(
             this.x + (Math.random() - 0.5) * 30,
             this.y + (Math.random() - 0.5) * 30,
@@ -1001,12 +996,6 @@ export class Organism {
         }
         
         offspring.updatePhysicalProperties();
-        
-        // NEW: inherit parent average hunger for single-cell offspring
-        if (offspring.cells.length === 1) {
-            const parentAvgHunger = this.cells.reduce((s, c) => s + c.hunger, 0) / Math.max(1, this.cells.length);
-            offspring.cells[0].hunger = Math.max(0, Math.min(1, parentAvgHunger * (0.95 + Math.random() * 0.1)));
-        }
         
         if (this.environment) {
             this.environment.addOrganism(offspring);
@@ -1116,17 +1105,6 @@ export class Organism {
             if (this.huntingTarget && !this.huntingTarget.isDead) {
                 targetX = this.huntingTarget.x - this.x;
                 targetY = this.huntingTarget.y - this.y;
-                hasTarget = true;
-            }
-        }
-        
-        // NEW: Actively seek nutrients if local concentration is low
-        const localNutrients = this.environment.getFieldValue(this.environment.nutrients, this.x, this.y);
-        if (localNutrients < 0.5) {
-            const seek = this.environment.getBestNutrientDirection(this.x, this.y, { directions: 16, steps: 3, stepDist: 35 });
-            if (seek.strength > 0) {
-                targetX += seek.x * 120 * seek.strength; // steer toward richer areas
-                targetY += seek.y * 120 * seek.strength;
                 hasTarget = true;
             }
         }
@@ -1319,28 +1297,12 @@ export class Organism {
         }
     }
     
-    // NEW: Aggregate hunger impact reduces organism energy
-    applyHungerImpact(dt) {
-        let penalty = 0;
-        for (const cell of this.cells) {
-            const excess = Math.max(0, cell.hunger - 0.2);
-            const typeFactor = (this.type === 'photosynthetic') ? 2.1 : (this.type === 'heterotrophic' ? 1.4 : 1.6);
-            const sizeScale = 0.8 + (cell.radius / 16);
-            penalty += excess * typeFactor * sizeScale;
-        }
-        if (penalty > 0) {
-            const maxPerSecond = 22;
-            this.energy -= Math.min(maxPerSecond, penalty) * dt;
-        }
-    }
-    
     getInfo() {
         // Add new info
         const avgTelomere = this.cells.reduce((sum, c) => sum + c.telomereLength, 0) / this.cells.length;
         const avgDNADamage = this.cells.reduce((sum, c) => sum + c.dnaDamage, 0) / this.cells.length;
         const senescentCells = this.cells.filter(c => c.isSenescent).length;
         const avgAge = this.cells.reduce((sum, c) => sum + c.age, 0) / Math.max(1, this.cells.length); // NEW
-        const avgHunger = this.cells.reduce((sum, c) => sum + c.hunger, 0) / Math.max(1, this.cells.length);
         
         return {
             type: this.type,
@@ -1357,8 +1319,7 @@ export class Organism {
             geneTransfers: this.geneticExchanges,
             avgTelomere: avgTelomere.toFixed(1),
             dnaDamage: avgDNADamage.toFixed(1),
-            senescent: senescentCells,
-            avgHunger: (avgHunger * 100).toFixed(0)
+            senescent: senescentCells
         };
     }
 }

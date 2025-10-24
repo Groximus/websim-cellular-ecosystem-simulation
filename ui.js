@@ -227,7 +227,6 @@ export class UI {
             <div><strong>Energy:</strong> ${info.energy} ATP</div>
             <div><strong>Reserves:</strong> ${info.reserves}</div>
             <div><strong>Age:</strong> ${info.age}s</div>
-            <div><strong>Avg Hunger:</strong> ${info.avgHunger}%</div>
             <div><strong>Generation:</strong> ${info.generation}</div>
             <div><strong>Speed:</strong> ${info.speed}μm/s</div>
             <div><strong>Hunting:</strong> ${info.hunting}</div>

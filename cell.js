@@ -193,17 +193,16 @@ export class Cell {
                 this.relX += Math.sign(gradX) * Math.min(1.0, Math.abs(gradX)) * 0.6 * (dt || 1);
                 this.relY += Math.sign(gradY) * Math.min(1.0, Math.abs(gradY)) * 0.6 * (dt || 1);
             }
-            // NEW: Cells also nudge toward richer nutrient zones if local nutrients are low
-            const localNutrients = environment.getFieldValue(environment.nutrients, worldX, worldY);
-            if (localNutrients < 0.5) {
-                const rightN = environment.getFieldValue(environment.nutrients, worldX + 6, worldY);
-                const downN = environment.getFieldValue(environment.nutrients, worldX, worldY + 6);
-                const gradNX = rightN - localNutrients;
-                const gradNY = downN - localNutrients;
-                // small nutrient-directed displacement (subtle to avoid jitter)
-                this.relX += Math.sign(gradNX) * Math.min(1.0, Math.abs(gradNX)) * 0.5 * (dt || 1);
-                this.relY += Math.sign(gradNY) * Math.min(1.0, Math.abs(gradNY)) * 0.5 * (dt || 1);
-            }
+        }
+        
+        // Absolute position in world
+        const worldX = orgX + this.relX;
+        const worldY = orgY + this.relY;
+        
+        // Decomposer cells slowly release small amounts of toxins into the environment
+        if (environment && this.type === 'decomposer') {
+            // gentle, continuous emission per cell
+            environment.modifyFieldValue(environment.toxins, worldX, worldY, 0.02 * dt);
         }
         
         // NEW: Cell-cell interactions
@@ -222,11 +221,11 @@ export class Cell {
         
         // Hunger malus (stronger for photosynthetic cells when underfed)
         if (this.hunger > 0.3) {
-            const k = (this.type === 'photosynthetic' ? 1.4 : 0.9) * (this.hunger - 0.3);
-            this.misfoldedProteins += 5.0 * k * dt;
-            this.dnaDamage += 3.0 * k * dt;
-            this.membraneIntegrity -= 0.02 * k * dt;
-            this.metabolicEfficiency = Math.max(0.3, this.metabolicEfficiency - 0.05 * k * dt);
+            const k = (this.type === 'photosynthetic' ? 1.0 : 0.5) * (this.hunger - 0.3);
+            this.misfoldedProteins += 3.0 * k * dt;
+            this.dnaDamage += 1.5 * k * dt;
+            this.membraneIntegrity -= 0.01 * k * dt;
+            this.metabolicEfficiency = Math.max(0.4, this.metabolicEfficiency - 0.02 * k * dt);
         }
         
         // NEW: ROS production and damage
@@ -1271,7 +1270,7 @@ export class Cell {
     // NEW: Check for cellular senescence
     checkSenescence() {
         // Replicative senescence (Hayflick limit)
-        if (this.divisionCount >= this.dayflickLimit || this.telomereLength < 10) {
+        if (this.divisionCount >= this.hayflickLimit || this.telomereLength < 10) {
             this.isSenescent = true;
         }
         // Stress-induced premature senescence
