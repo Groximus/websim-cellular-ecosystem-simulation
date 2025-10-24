@@ -606,7 +606,7 @@ export class Organism {
         // Active transport of glucose across membrane
         
         // Photosynthetic are more nutrient hungry; heterotrophs less
-        const uptakeMultiplier = this.type === 'photosynthetic' ? 1.6 : (this.type === 'heterotrophic' ? 0.8 : 1.0);
+        const uptakeMultiplier = this.type === 'photosynthetic' ? 2.2 : (this.type === 'heterotrophic' ? 0.8 : 1.0);
         const nutrients = this.environment.getFieldValue(
             this.environment.nutrients,
             this.x, this.y

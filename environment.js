@@ -121,7 +121,7 @@ export class Environment {
         for (let z = 0; z < zeroCount; z++) {
             const cx = Math.random() * this.width;
             const cy = Math.random() * this.height;
-            const radius = 100 + Math.random() * 180;
+            const radius = 60 + Math.random() * 120;
             const step = this.nutrients.resolution;
             for (let y = Math.max(0, cy - radius); y < Math.min(this.height, cy + radius); y += step) {
                 for (let x = Math.max(0, cx - radius); x < Math.min(this.width, cx + radius); x += step) {

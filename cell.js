@@ -56,6 +56,7 @@ export class Cell {
         this.misfoldedProteins = 0; // Accumulates with stress and age
         this.proteasomeActivity = 1.0; // Protein degradation system efficiency
         this.chaperoneProteins = 50; // Help proteins fold correctly
+        this.hunger = 0; // 0-1 hunger level (0 = full, 1 = starving)
         
         // NEW: Autophagy system
         this.autophagyLevel = 0; // Self-eating of damaged organelles
@@ -207,6 +208,15 @@ export class Cell {
         
         // Internal metabolism
         this.metabolizeInternally(dt);
+        
+        // Hunger malus (stronger for photosynthetic cells when underfed)
+        if (this.hunger > 0.3) {
+            const k = (this.type === 'photosynthetic' ? 1.0 : 0.5) * (this.hunger - 0.3);
+            this.misfoldedProteins += 3.0 * k * dt;
+            this.dnaDamage += 1.5 * k * dt;
+            this.membraneIntegrity -= 0.01 * k * dt;
+            this.metabolicEfficiency = Math.max(0.4, this.metabolicEfficiency - 0.02 * k * dt);
+        }
         
         // NEW: ROS production and damage
         this.handleOxidativeStress(dt);
@@ -757,6 +767,13 @@ export class Cell {
         const glucoseFlux = permeability * area * (extGlucose - this.glucose) * dt * 0.5;
         this.glucose += glucoseFlux;
         environment.modifyFieldValue(environment.nutrients, x, y, -glucoseFlux * 0.5);
+        
+        // Update hunger based on absorption and energy state
+        const intake = Math.max(0, glucoseFlux);
+        this.hunger += 0.06 * dt; // baseline hunger increase
+        this.hunger -= intake * 0.02; // absorption reduces hunger
+        this.hunger += (this.atp < 30 ? 0.05 : (this.atp > 90 ? -0.03 : 0)) * dt;
+        this.hunger = Math.max(0, Math.min(1, this.hunger));
         
         // CO2 diffusion out
         // FUTURE IMPROVEMENT: Track internal CO2 levels

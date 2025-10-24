@@ -205,6 +205,7 @@ export class UI {
                     Membrane: ${(cell.membraneIntegrity * 100).toFixed(0)}% | ${cell.membranePotential.toFixed(0)} mV<br>
                     ROS: ${cell.rosLevel.toFixed(1)} | Damage: ${cell.oxidativeDamage.toFixed(1)}<br>
                     Stress: ${cell.stressLevel.toFixed(1)} | HSPs: ${cell.heatShockProteins.toFixed(0)}<br>
+                    Hunger: ${(cell.hunger * 100).toFixed(0)}%<br>
                     Role: ${cell.cellRole} (${(cell.differentiationLevel * 100).toFixed(0)}%)<br>
                     ECM: ${cell.ecmAround.toFixed(1)}<br>
                     Age: ${cell.age.toFixed(1)}s ${cell.age >= 100 ? '<span style="color:#cccccc;">OLD</span>' : ''}<br>
