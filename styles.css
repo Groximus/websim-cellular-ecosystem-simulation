@@ -51,6 +51,20 @@ header p {
     display: block;
 }
 
+#countdownOverlay {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.6);
+    color: #fff;
+    font-family: 'Space Mono', monospace;
+    font-size: 4rem;
+    letter-spacing: 0.1em;
+    z-index: 10;
+}
+
 .canvas-controls {
     position: absolute;
     bottom: 1rem;

@@ -25,7 +25,7 @@ class Simulation {
         this.environment.renderer = this.renderer;
         
         // Simulation state
-        this.isRunning = true;
+        this.isRunning = false; // start paused until countdown completes
         this.speed = 1.0;
         this.lastTime = performance.now();
         this.deltaAccumulator = 0;
@@ -39,6 +39,9 @@ class Simulation {
         
         // Handle mouse interaction
         this.setupInteraction();
+
+        // NEW: Start 3-second countdown before running
+        this.startCountdown();
     }
     
     resizeCanvas() {
@@ -89,14 +92,6 @@ class Simulation {
         let movedDistance = 0, dragThreshold = 5; // track movement for click vs drag
         let dragged = false; // NEW: track if this interaction became a drag
 
-        this.canvas.addEventListener('mousedown', (e) => {
-            isDragging = true;
-            lastX = e.clientX;
-            lastY = e.clientY;
-            movedDistance = 0; // reset on new press
-            dragged = false; // NEW
-        });
-        
         this.canvas.addEventListener('mousemove', (e) => {
             if (isDragging) {
                 const dx = e.clientX - lastX;
@@ -179,6 +174,26 @@ class Simulation {
     
     setSpeed(speed) {
         this.speed = speed;
+    }
+    
+    startCountdown() {
+        const overlay = document.getElementById('countdownOverlay');
+        if (!overlay) { this.isRunning = true; return; }
+        let t = 3;
+        overlay.style.display = 'flex';
+        overlay.textContent = t;
+        const interval = setInterval(() => {
+            t -= 1;
+            if (t <= 0) {
+                clearInterval(interval);
+                overlay.style.display = 'none';
+                this.isRunning = true;
+                const btn = document.getElementById('playPause');
+                if (btn) btn.textContent = 'Pause';
+            } else {
+                overlay.textContent = t;
+            }
+        }, 1000);
     }
 }
 
