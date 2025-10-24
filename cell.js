@@ -195,10 +195,6 @@ export class Cell {
             }
         }
         
-        // Absolute position in world
-        const worldX = orgX + this.relX;
-        const worldY = orgY + this.relY;
-        
         // Decomposer cells slowly release small amounts of toxins into the environment
         if (environment && this.type === 'decomposer') {
             // gentle, continuous emission per cell
@@ -335,13 +331,13 @@ export class Cell {
         // NEW: Create stress particles when stress increases significantly
         if (this.organism && this.organism.environment && this.organism.environment.renderer) {
             if (this.stressLevel > previousStress + 5 && Math.random() < 0.15) {
-                const worldX = this.organism.x + this.relX;
-                const worldY = this.organism.y + this.relY;
+                const pxX = this.organism.x + this.relX;
+                const pxY = this.organism.y + this.relY;
                 const angle = Math.random() * Math.PI * 2;
                 const speed = 20 + Math.random() * 20;
                 
                 this.organism.environment.renderer.addParticle(
-                    worldX, worldY,
+                    pxX, pxY,
                     'stress',
                     {
                         velocity: {
@@ -1333,12 +1329,12 @@ export class Cell {
         // NEW: Create apoptosis particle effects
         if (this.organism && this.organism.environment && this.organism.environment.renderer) {
             if (Math.random() < 0.1 && this.membraneIntegrity > 0.1) {
-                const worldX = this.organism.x + this.relX;
-                const worldY = this.organism.y + this.relY;
+                const pxX = this.organism.x + this.relX;
+                const pxY = this.organism.y + this.relY;
                 const angle = Math.random() * Math.PI * 2;
                 const speed = 10 + Math.random() * 15;
                 this.organism.environment.renderer.addParticle(
-                    worldX, worldY,
+                    pxX, pxY,
                     'apoptosis',
                     {
                         velocity: {
