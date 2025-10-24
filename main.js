@@ -86,24 +86,35 @@ class Simulation {
         let isDragging = false;
         let lastX = 0;
         let lastY = 0;
-        
+        let movedDistance = 0, dragThreshold = 5; // track movement for click vs drag
+        let dragged = false; // NEW: track if this interaction became a drag
+
         this.canvas.addEventListener('mousedown', (e) => {
             isDragging = true;
             lastX = e.clientX;
             lastY = e.clientY;
+            movedDistance = 0; // reset on new press
+            dragged = false; // NEW
         });
         
         this.canvas.addEventListener('mousemove', (e) => {
             if (isDragging) {
                 const dx = e.clientX - lastX;
                 const dy = e.clientY - lastY;
+                movedDistance += Math.hypot(dx, dy); // accumulate movement
+                if (movedDistance >= dragThreshold) dragged = true; // NEW
                 this.renderer.pan(dx, dy);
                 lastX = e.clientX;
                 lastY = e.clientY;
             }
         });
         
-        this.canvas.addEventListener('mouseup', () => {
+        this.canvas.addEventListener('mouseup', (e) => {
+            if (isDragging && movedDistance < dragThreshold) {
+                const rect = this.canvas.getBoundingClientRect();
+                const { x, y } = this.renderer.screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+                this.environment.selectOrganismAt(x, y);
+            }
             isDragging = false;
         });
         
@@ -115,6 +126,13 @@ class Simulation {
             e.preventDefault();
             const delta = e.deltaY > 0 ? 0.9 : 1.1;
             this.renderer.zoom(delta);
+        });
+        
+        this.canvas.addEventListener('click', (e) => { // NEW: reliable click-to-select
+            if (dragged) return;
+            const rect = this.canvas.getBoundingClientRect();
+            const { x, y } = this.renderer.screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+            this.environment.selectOrganismAt(x, y);
         });
     }
     
