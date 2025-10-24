@@ -1039,6 +1039,15 @@ export class Cell {
         this.stressLevel += 1.5 * ageFactor * dt;
         this.rosLevel += 0.4 * ageFactor * dt;
         this.proteasomeActivity = Math.max(0.25, this.proteasomeActivity - 0.01 * ageFactor * dt);
+
+        // NEW: Accelerated decline after 100s — critical survival stats decay fast
+        if (this.age >= 100) {
+            const accel = Math.min(2, 0.5 + (this.age - 100) * 0.02), k = accel * dt;
+            this.atp -= 8*k; this.membraneIntegrity -= 0.05*k; this.metabolicEfficiency = Math.max(0.3, this.metabolicEfficiency - 0.03*k);
+            this.antioxidants = Math.max(0, this.antioxidants - 2*k); this.heatShockProteins = Math.max(0, this.heatShockProteins - 2.5*k); this.chaperoneProteins = Math.max(0, this.chaperoneProteins - 2.0*k);
+            this.proteasomeActivity = Math.max(0.2, this.proteasomeActivity - 0.02*k); this.adhesionStrength = Math.max(0, this.adhesionStrength - 0.02*k); this.ecmAround = Math.max(0, this.ecmAround - 0.5*k);
+            this.membranePotential = Math.min(0, this.membranePotential + 10*k); this.dnaDamage += 2.5*k; this.misfoldedProteins += 3.0*k; this.damagedOrganelles += 1.5*k; this.apoptoticSignals += 5.0*k;
+        }
     }
     
     // NEW: DNA damage accumulation and repair
