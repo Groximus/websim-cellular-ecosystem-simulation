@@ -541,7 +541,7 @@ export class Environment {
         // Per-type toxicity sensitivity: decomposers are highly resistant, photosynthetic are highly sensitive
         let toxinFactor = 1.0;
         if (organism.type === 'decomposer') {
-            toxinFactor = 0.2; // increased resistance
+            toxinFactor = 0.05; // was 0.2 — massively increased resistance
         } else if (organism.type === 'photosynthetic') {
             toxinFactor = 3.0; // most vulnerable
         } else if (organism.type === 'heterotrophic') {
@@ -554,13 +554,15 @@ export class Environment {
             }
             organism.energy -= toxinLevel * 10 * toxinFactor * dt;
         }
+        // Scale waste effects per type (decomposers resist waste strongly)
+        const wasteFactor = (organism.type === 'decomposer') ? 0.25 : 1.0;
         if (wasteLevel > 0.2) {
             for (const cell of organism.cells) {
-                cell.rosLevel += wasteLevel * 2.5 * dt;
-                cell.stressLevel += wasteLevel * 2.0 * dt;
-                cell.membraneIntegrity -= wasteLevel * 0.001 * dt;
+                cell.rosLevel += wasteLevel * 2.5 * wasteFactor * dt;
+                cell.stressLevel += wasteLevel * 2.0 * wasteFactor * dt;
+                cell.membraneIntegrity -= wasteLevel * 0.001 * wasteFactor * dt;
             }
-            organism.energy -= wasteLevel * 4 * dt;
+            organism.energy -= wasteLevel * 4 * wasteFactor * dt;
         }
     }
     
