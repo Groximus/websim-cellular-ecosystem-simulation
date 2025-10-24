@@ -788,32 +788,77 @@ export class Organism {
         );
         
         if (oxygen > 0.01 && this.energy > 10) {
-            const respirationRate = 1.0 * dt * this.cells.length * tempFactor;
-            const oxygenUsed = Math.min(oxygen * 0.1, respirationRate);
-            
-            // Consume O2
-            this.environment.modifyFieldValue(
-                this.environment.oxygen,
-                this.x, this.y,
-                -oxygenUsed
-            );
-            
-            // Produce CO2
-            this.environment.modifyFieldValue(
-                this.environment.co2,
-                this.x, this.y,
-                oxygenUsed * 0.9
-            );
-            
-            // Produce waste products
-            this.environment.modifyFieldValue(
-                this.environment.waste,
-                this.x, this.y,
-                oxygenUsed * 0.15 // increased by 50% (was 0.1)
-            );
-            
-            // Gain energy (ATP) - aerobic is efficient
-            this.energy += oxygenUsed * (this.type === 'heterotrophic' ? 3.3 : 3);
+            // Heterotrophs require more oxygen and are weaker if it's low
+            if (this.type === 'heterotrophic') {
+                // High O2 zone: efficient respiration and higher gain
+                if (oxygen > 0.25) {
+                    const respirationRate = 1.2 * dt * this.cells.length * tempFactor;
+                    const oxygenUsed = Math.min(oxygen * 0.15, respirationRate);
+                    this.environment.modifyFieldValue(this.environment.oxygen, this.x, this.y, -oxygenUsed);
+                    this.environment.modifyFieldValue(this.environment.co2, this.x, this.y, oxygenUsed * 1.0);
+                    this.environment.modifyFieldValue(this.environment.waste, this.x, this.y, oxygenUsed * 0.18);
+                    this.energy += oxygenUsed * 3.8; // boosted aerobic yield for heterotrophs
+                // Moderate O2: reduced efficiency and mild stress
+                } else if (oxygen > 0.1) {
+                    const respirationRate = 0.8 * dt * this.cells.length * tempFactor;
+                    const oxygenUsed = Math.min(oxygen * 0.1, respirationRate);
+                    this.environment.modifyFieldValue(this.environment.oxygen, this.x, this.y, -oxygenUsed);
+                    this.environment.modifyFieldValue(this.environment.co2, this.x, this.y, oxygenUsed * 0.9);
+                    this.environment.modifyFieldValue(this.environment.waste, this.x, this.y, oxygenUsed * 0.2);
+                    this.energy += oxygenUsed * 2.2; // less efficient
+                    // Mild weakness penalties
+                    for (const cell of this.cells) {
+                        cell.stressLevel += 0.8 * dt;
+                        cell.rosLevel += 0.3 * dt;
+                    }
+                    this.energy -= 0.5 * dt * this.cells.length; // inefficiency cost
+                // Low O2: strong penalties (heterotroph weakness)
+                } else {
+                    // No effective aerobic gain; heterotrophs suffer
+                    for (const cell of this.cells) {
+                        cell.stressLevel += 2.5 * dt;
+                        cell.rosLevel += 1.2 * dt;
+                        cell.membraneIntegrity -= 0.003 * dt;
+                    }
+                    this.energy -= 2.0 * dt * this.cells.length; // heavy inefficiency drain
+                }
+            } else {
+                // Non-heterotroph baseline behavior
+                const respirationRate = 1.0 * dt * this.cells.length * tempFactor;
+                const oxygenUsed = Math.min(oxygen * 0.1, respirationRate);
+                
+                // Consume O2
+                this.environment.modifyFieldValue(
+                    this.environment.oxygen,
+                    this.x, this.y,
+                    -oxygenUsed
+                );
+                
+                // Produce CO2
+                this.environment.modifyFieldValue(
+                    this.environment.co2,
+                    this.x, this.y,
+                    oxygenUsed * 0.9
+                );
+                
+                // Produce waste products
+                this.environment.modifyFieldValue(
+                    this.environment.waste,
+                    this.x, this.y,
+                    oxygenUsed * 0.15 // increased by 50% (was 0.1)
+                );
+                
+                // Gain energy (ATP) - aerobic is efficient
+                this.energy += oxygenUsed * (this.type === 'heterotrophic' ? 3.3 : 3);
+            }
+        } else if (this.type === 'heterotrophic') {
+            // Extremely low oxygen: apply strong weakness even if no aerobic resp.
+            for (const cell of this.cells) {
+                cell.stressLevel += 3.0 * dt;
+                cell.rosLevel += 1.5 * dt;
+                cell.membraneIntegrity -= 0.004 * dt;
+            }
+            this.energy -= 2.5 * dt * this.cells.length;
         }
     }
     
@@ -1385,6 +1430,8 @@ export class Organism {
         const avgDNADamage = this.cells.reduce((sum, c) => sum + c.dnaDamage, 0) / this.cells.length;
         const senescentCells = this.cells.filter(c => c.isSenescent).length;
         const avgAge = this.cells.reduce((sum, c) => sum + c.age, 0) / Math.max(1, this.cells.length); // NEW
+        // NEW: average intracellular oxygen across cells
+        const avgOxygen = this.cells.reduce((sum, c) => sum + c.oxygen, 0) / Math.max(1, this.cells.length);
         
         const avgHunger = this.getAverageHunger();
         
@@ -1404,7 +1451,9 @@ export class Organism {
             geneTransfers: this.geneticExchanges,
             avgTelomere: avgTelomere.toFixed(1),
             dnaDamage: avgDNADamage.toFixed(1),
-            senescent: senescentCells
+            senescent: senescentCells,
+            // NEW: expose average oxygen
+            avgOxygen: avgOxygen.toFixed(3)
         };
     }
 }

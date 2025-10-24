@@ -319,7 +319,8 @@ export class Renderer {
         for (let y = 0; y < field.height; y++) {
             for (let x = 0; x < field.width; x++) {
                 const value = field.data[y * field.width + x];
-                const intensity = Math.min(255, value * 30);
+                // Increase intensity for oxygen visualization to make it more visible
+                const intensity = color === 'cyan' ? Math.min(255, value * 120) : Math.min(255, value * 30);
                 
                 if (color === 'green') {
                     ctx.fillStyle = `rgb(0, ${intensity}, 0)`;
@@ -651,6 +652,26 @@ export class Renderer {
                 );
             }
         }
+        
+        // NEW: Render oxygen as a more visible cyan overlay
+        const oxy = this.environment.oxygen;
+        ctx.globalAlpha = 0.35;
+        for (let y = 0; y < oxy.height; y++) {
+            for (let x = 0; x < oxy.width; x++) {
+                const value = oxy.data[y * oxy.width + x];
+                if (value > 0.02) {
+                    const intensity = Math.min(255, value * 120);
+                    ctx.fillStyle = `rgba(0, ${intensity}, ${intensity}, 1)`;
+                    ctx.fillRect(
+                        x * oxy.resolution,
+                        y * oxy.resolution,
+                        oxy.resolution,
+                        oxy.resolution
+                    );
+                }
+            }
+        }
+        ctx.globalAlpha = 1.0;
         
         // NEW: Render toxin zones as red overlay
         const toxins = this.environment.toxins;
