@@ -982,8 +982,10 @@ export class Organism {
     
     checkReproduction() {
         // Heterotrophics require more cells to divide into a new organism
-        if (this.type === 'heterotrophic' && this.cells.length < 15) return;
-        if (this.energy > this.reproductionThreshold) {
+        if (this.type === 'heterotrophic' && this.cells.length < 8) return; // lowered requirement
+        // Make heterotrophs need slightly less energy to reproduce
+        const energyThreshold = this.type === 'heterotrophic' ? this.reproductionThreshold * 0.85 : this.reproductionThreshold;
+        if (this.energy > energyThreshold) {
             this.reproduce();
         }
     }
@@ -1013,6 +1015,8 @@ export class Organism {
             for (const cell of offspring.cells) {
                 cell.relX += (offspring.x - this.x);
                 cell.relY += (offspring.y - this.y);
+                // Reset age for all cells in the new organism
+                cell.age = 0;
             }
             
             this.updatePhysicalProperties();
@@ -1117,13 +1121,25 @@ export class Organism {
             }
         }
         
-        // All organisms avoid toxins
-        const toxinLevel = this.environment.getFieldValue(this.environment.toxins, this.x, this.y);
-        if (toxinLevel > 0.5) {
-            const gradient = this.sampleToxinGradient();
-            targetX -= gradient.x * 100; // Move away from toxins
-            targetY -= gradient.y * 100;
+        // Decomposers actively seek high toxin and waste concentration zones
+        if (this.type === 'decomposer') {
+            const toxGrad = this.sampleToxinGradient();
+            const wasteGrad = this.sampleFieldGradient(this.environment.waste);
+            // Move toward higher concentrations
+            targetX += (toxGrad.x * 120) + (wasteGrad.x * 80);
+            targetY += (toxGrad.y * 120) + (wasteGrad.y * 80);
             hasTarget = true;
+        }
+        
+        // All non-decomposer organisms avoid toxins
+        if (this.type !== 'decomposer') {
+            const toxinLevel = this.environment.getFieldValue(this.environment.toxins, this.x, this.y);
+            if (toxinLevel > 0.5) {
+                const gradient = this.sampleToxinGradient();
+                targetX -= gradient.x * 100; // Move away from toxins
+                targetY -= gradient.y * 100;
+                hasTarget = true;
+            }
         }
         
         // Move toward higher oxygen if current oxygen is low
@@ -1210,6 +1226,18 @@ export class Organism {
         const right = this.environment.getFieldValue(this.environment.toxins, this.x + sampleDist, this.y);
         const up = this.environment.getFieldValue(this.environment.toxins, this.x, this.y + sampleDist);
         
+        return {
+            x: (right - current) / sampleDist,
+            y: (up - current) / sampleDist
+        };
+    }
+    
+    // NEW: Sample gradient for a given field (used for waste seeking by decomposers)
+    sampleFieldGradient(field) {
+        const sampleDist = 10;
+        const current = this.environment.getFieldValue(field, this.x, this.y);
+        const right = this.environment.getFieldValue(field, this.x + sampleDist, this.y);
+        const up = this.environment.getFieldValue(field, this.x, this.y + sampleDist);
         return {
             x: (right - current) / sampleDist,
             y: (up - current) / sampleDist
