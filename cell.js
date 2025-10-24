@@ -193,6 +193,18 @@ export class Cell {
                 this.relX += Math.sign(gradX) * Math.min(1.0, Math.abs(gradX)) * 0.6 * (dt || 1);
                 this.relY += Math.sign(gradY) * Math.min(1.0, Math.abs(gradY)) * 0.6 * (dt || 1);
             }
+            // NEW: nutrient-aware local repositioning (average of nearby zones)
+            const n = environment.getFieldValue(environment.nutrients, worldX, worldY);
+            const nx = environment.getFieldValue(environment.nutrients, worldX + 8, worldY);
+            const ny = environment.getFieldValue(environment.nutrients, worldX, worldY + 8);
+            const nnx = environment.getFieldValue(environment.nutrients, worldX - 8, worldY);
+            const nny = environment.getFieldValue(environment.nutrients, worldX, worldY - 8);
+            const avgN = (n + nx + ny + nnx + nny) / 5;
+            const gradX = (nx - nnx), gradY = (ny - nny);
+            if (avgN < 0.4 || (gradX*gradX + gradY*gradY) > 0.0001) {
+                this.relX += Math.sign(gradX) * Math.min(1.2, Math.abs(gradX)) * 0.7 * (dt || 1);
+                this.relY += Math.sign(gradY) * Math.min(1.2, Math.abs(gradY)) * 0.7 * (dt || 1);
+            }
         }
         
         // NEW: Cell-cell interactions
@@ -211,7 +223,7 @@ export class Cell {
         
         // Hunger malus (stronger for photosynthetic cells when underfed)
         if (this.hunger > 0.3) {
-            const k = (this.type === 'photosynthetic' ? 1.4 : 0.9) * (this.hunger - 0.3);
+            const k = (this.type === 'photosynthetic' ? 2.2 : 0.9) * (this.hunger - 0.3);
             this.misfoldedProteins += 5.0 * k * dt;
             this.dnaDamage += 3.0 * k * dt;
             this.membraneIntegrity -= 0.02 * k * dt;

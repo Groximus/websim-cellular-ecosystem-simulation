@@ -814,36 +814,21 @@ export class Organism {
     }
     
     sampleGradient() {
-        // Sample chemical concentration gradient
-        const sampleDist = 10;
-        const current = this.environment.getFieldValue(
-            this.type === 'photosynthetic' ? 
-                this.environment.co2 : 
-                this.environment.nutrients,
-            this.x,
-            this.y
-        );
-        
-        const right = this.environment.getFieldValue(
-            this.type === 'photosynthetic' ? 
-                this.environment.co2 : 
-                this.environment.nutrients,
-            this.x + sampleDist,
-            this.y
-        );
-        
-        const up = this.environment.getFieldValue(
-            this.type === 'photosynthetic' ? 
-                this.environment.co2 : 
-                this.environment.nutrients,
-            this.x,
-            this.y + sampleDist
-        );
-        
-        return {
-            x: (right - current) / sampleDist,
-            y: (up - current) / sampleDist
-        };
+        const f = this.type === 'photosynthetic' ? this.environment.co2 : this.environment.nutrients;
+        const d = 20, x = this.x, y = this.y;
+        const c  = this.environment.getFieldValue(f, x, y);
+        const r  = this.environment.getFieldValue(f, x + d, y);
+        const l  = this.environment.getFieldValue(f, x - d, y);
+        const u  = this.environment.getFieldValue(f, x, y + d);
+        const dwn= this.environment.getFieldValue(f, x, y - d);
+        const avg = (c + r + l + u + dwn) / 5;
+        const gx = (r - l) / d, gy = (u - dwn) / d;
+        const avoidLow = (this.type !== 'photosynthetic' ? this.environment.nutrients : f);
+        if (this.environment.getFieldValue(avoidLow, x, y) < 0.3) {
+            // bias strongly toward richer side when local is poor
+            return { x: Math.sign(gx) * Math.max(Math.abs(gx), 0.02), y: Math.sign(gy) * Math.max(Math.abs(gy), 0.02) };
+        }
+        return { x: gx * (0.8 + avg * 0.4), y: gy * (0.8 + avg * 0.4) };
     }
     
     // NEW: Multicellular growth through cell division
@@ -1313,7 +1298,7 @@ export class Organism {
         let penalty = 0;
         for (const cell of this.cells) {
             const excess = Math.max(0, cell.hunger - 0.2);
-            const typeFactor = (this.type === 'photosynthetic') ? 2.1 : (this.type === 'heterotrophic' ? 1.4 : 1.6);
+            const typeFactor = (this.type === 'photosynthetic') ? 3.2 : (this.type === 'heterotrophic' ? 1.4 : 1.6);
             const sizeScale = 0.8 + (cell.radius / 16);
             penalty += excess * typeFactor * sizeScale;
         }
