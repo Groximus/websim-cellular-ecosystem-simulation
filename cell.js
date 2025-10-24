@@ -1301,9 +1301,9 @@ export class Cell {
         // 2. Severe membrane damage
         // 3. Accumulated apoptotic signals
         // 4. Low ATP for extended period (cellular stress)
-        const oxThresh = (this.type === 'heterotrophic') ? 80 : 50;
-        const memThresh = (this.type === 'heterotrophic') ? 0.08 : 0.15;
-        const apoThresh = (this.type === 'heterotrophic') ? 180 : 100;
+        const oxThresh = (this.type === 'heterotrophic') ? 60 : 50;
+        const memThresh = (this.type === 'heterotrophic') ? 0.12 : 0.15;
+        const apoThresh = (this.type === 'heterotrophic') ? 130 : 100;
         if (this.oxidativeDamage > oxThresh || 
             this.membraneIntegrity < memThresh || 
             this.apoptoticSignals > apoThresh) {
@@ -1321,9 +1321,12 @@ export class Cell {
     // NEW: Execute programmed cell death
     executeApoptosis(dt) {
         // Apoptosis is an orderly process
-        const apoScale = this.type === 'heterotrophic' ? 0.6 : 1.0;
-        this.atp -= 10 * apoScale * dt;
-        this.membraneIntegrity -= 0.1 * apoScale * dt;
+        // - Chromatin condensation
+        // - Cell shrinkage
+        // - Membrane blebbing
+        // - Controlled release of contents
+        this.atp -= 10 * dt;
+        this.membraneIntegrity -= 0.1 * dt;
         // NEW: Create apoptosis particle effects
         if (this.organism && this.organism.environment && this.organism.environment.renderer) {
             if (Math.random() < 0.1 && this.membraneIntegrity > 0.1) {

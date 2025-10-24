@@ -95,7 +95,7 @@ export class Organism {
             // Slightly lower reproduction threshold for decomposers (they reproduce with less energy)
             reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 330 : 340), // higher threshold slows division
             // Buff heterotroph base maxSpeed substantially so they move faster
-            maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 80 + Math.random() * 20 : 55 + Math.random() * 12),
+            maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 55 + Math.random() * 10 : 55 + Math.random() * 12),
             nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 1.4 : 0.75), // better uptake/use
             mutationRate: 0.05,
             lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 300), // more sustainable
@@ -643,7 +643,7 @@ export class Organism {
                 -consumed
             );
             
-            this.energy += consumed * (this.type === 'heterotrophic' ? 5.0 : 4.2) * this.genome.nutrientEfficiency;
+            this.energy += consumed * (this.type === 'heterotrophic' ? 4.5 : 4.2) * this.genome.nutrientEfficiency;
             
             // NEW: Create consumption particle effects
             if (this.environment.renderer && consumed > 0.5 && Math.random() < 0.2) {
@@ -982,7 +982,7 @@ export class Organism {
     
     checkReproduction() {
         // Heterotrophics require more cells to divide into a new organism
-        // remove heterotrophic cell-count restriction
+        if (this.type === 'heterotrophic' && this.cells.length < 15) return;
         if (this.energy > this.reproductionThreshold) {
             this.reproduce();
         }
