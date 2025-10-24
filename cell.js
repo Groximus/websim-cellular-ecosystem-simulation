@@ -118,8 +118,8 @@ export class Cell {
         this.heatShockProteins = 20; // Protective proteins (HSPs)
         this.stressResistance = 1.0; // Multiplier for stress tolerance
         // NEW: Sensitivity multipliers (heterotrophs take half damage from age/misfold/DNA damage)
-        this.damageSensitivity = this.type === 'heterotrophic' ? 0.4 : 1.0;
-        this.ageSensitivity = this.type === 'heterotrophic' ? 0.4 : 1.0;
+        this.damageSensitivity = this.type === 'heterotrophic' ? 0.4 : (this.type === 'decomposer' ? 0.8 : 1.0);
+        this.ageSensitivity = this.type === 'heterotrophic' ? 0.4 : (this.type === 'decomposer' ? 0.3 : 1.0);
         
         // NEW: Cell differentiation state
         this.differentiationLevel = 0; // 0 = stem-like, 1 = fully differentiated
@@ -134,6 +134,17 @@ export class Cell {
             this.stressResistance = 1.8;
             // Better membrane baseline
             this.membraneIntegrity = Math.min(1.0, this.membraneIntegrity + 0.1);
+        }
+        
+        // NEW: baseline boosts for decomposers and remember base radius
+        if (this.type === 'decomposer') {
+            this.antioxidants = Math.min(60, this.antioxidants + 10);
+            this.proteasomeActivity = Math.min(1.2, this.proteasomeActivity + 0.1);
+            this.chaperoneProteins = Math.min(100, this.chaperoneProteins + 6);
+            this.adhesionStrength = Math.min(1.0, this.adhesionStrength + 0.05);
+            this.stressResistance = Math.min(3.0, this.stressResistance + 0.3);
+            this.membraneIntegrity = Math.min(1.0, this.membraneIntegrity + 0.05);
+            this.baseRadius = this.radius;
         }
         
         // FUTURE IMPROVEMENT: Stem cell markers and pluripotency factors
@@ -1087,6 +1098,20 @@ export class Cell {
             this.proteasomeActivity = Math.max(0.2, this.proteasomeActivity - 0.02*ks); this.adhesionStrength = Math.max(0, this.adhesionStrength - 0.02*ks); this.ecmAround = Math.max(0, this.ecmAround - 0.5*ks);
             this.membranePotential = Math.min(0, this.membranePotential + 4*ks); // further reduced for heterotrophs
             this.dnaDamage += 2.5*ks; this.misfoldedProteins += 3.0*ks; this.damagedOrganelles += 1.5*ks; this.apoptoticSignals += 5.0*ks;
+        }
+        
+        // NEW: Decomposer age-growth and fortification
+        if (this.type === 'decomposer') {
+            const maxGrowth = this.baseRadius * 0.25;
+            const t = Math.min(1, this.age / 120);
+            const targetR = this.baseRadius + maxGrowth * t;
+            this.radius += (targetR - this.radius) * 0.1 * dt;
+            this.radius = Math.min(this.baseRadius * 1.3, this.radius);
+            // Age-buffed resilience
+            this.adhesionStrength = Math.min(1.0, this.adhesionStrength + 0.01 * dt);
+            this.stressResistance = Math.min(3.0, this.stressResistance + 0.01 * dt);
+            this.antioxidants = Math.min(60, this.antioxidants + 0.5 * dt);
+            this.membraneIntegrity = Math.min(1.0, this.membraneIntegrity + 0.005 * dt);
         }
     }
     

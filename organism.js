@@ -168,6 +168,12 @@ export class Organism {
             cell.update(dt, this.environment, this.x, this.y, this);
         }
         
+        // NEW: Decomposers become slightly stronger with age
+        if (this.type === 'decomposer') {
+            const avgAge = this.cells.reduce((s, c) => s + c.age, 0) / Math.max(1, this.cells.length);
+            this.combatStrength = 1.0 + Math.min(0.6, avgAge / 150);
+        }
+        
         // NEW: Handle cell-cell mechanical interactions
         this.handleCellularMechanics(dt);
         
