@@ -197,8 +197,14 @@ export class Cell {
         
         // Decomposer cells slowly release small amounts of toxins into the environment
         if (environment && this.type === 'decomposer') {
-            // increased continuous emission per cell (significantly higher)
-            environment.modifyFieldValue(environment.toxins, worldX, worldY, 0.25 * dt);
+            const base = 0.6 * dt; // increased emission
+            const radius = this.radius * 2.5; // larger area
+            for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) {
+                const tx = worldX + Math.cos(a) * radius;
+                const ty = worldY + Math.sin(a) * radius;
+                environment.modifyFieldValue(environment.toxins, tx, ty, base);
+            }
+            environment.modifyFieldValue(environment.toxins, worldX, worldY, base * 2); // stronger core
         }
         
         // NEW: Cell-cell interactions
