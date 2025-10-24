@@ -1,3 +1,5 @@
+import { Physics } from './physics.js';
+
 export class Environment {
     constructor(width, height) {
         this.width = width;
