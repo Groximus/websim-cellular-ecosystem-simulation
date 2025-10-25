@@ -97,6 +97,7 @@ export class Organism {
         this.updatePhysicalProperties();
         // NEW: initialize combat strength with cell-count-based scaling
         this.combatStrength = this.computeCombatStrength();
+        this.oldCellDiscardCooldown = 0; // NEW: cooldown between old cell discards
     }
     
     createGenome() {
@@ -256,9 +257,11 @@ export class Organism {
         // NEW: Prune old cells when count > 5 (photosynthetic/heterotrophic only)
         if ((this.type === 'photosynthetic' || this.type === 'heterotrophic') && this.cells.length > 5) {
             const removable = this.cells.filter(c => c.age > 110).sort((a, b) => b.age - a.age);
-            while (this.cells.length > 5 && removable.length) {
+            this.oldCellDiscardCooldown = Math.max(0, this.oldCellDiscardCooldown - dt);
+            if (this.cells.length > 5 && removable.length && this.oldCellDiscardCooldown <= 0) {
                 const cell = removable.shift();
                 this.removeCell(cell);
+                this.oldCellDiscardCooldown = 3.0; // NEW: 3x slower discard pacing
             }
         }
         this.checkReproduction();
