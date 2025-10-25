@@ -64,7 +64,7 @@ export class Organism {
         // Metabolism constants - now derived from genome
         this.baseMetabolicRate = this.genome.metabolicRate;
         this.reproductionThreshold = this.genome.reproductionThreshold;
-        this.reproductionCost = 140;
+        this.reproductionCost = (this.type === 'heterotrophic') ? 240 : 140;
         
         // Grid position for spatial partitioning
         this.gridX = 0;
@@ -74,10 +74,10 @@ export class Organism {
         this.environment = null;
         
         // NEW: Combat strength bonus for heterotrophs (stronger mechanical force)
-        this.combatStrength = this.type === 'heterotrophic' ? 3.5 : 1.0;
+        this.combatStrength = this.type === 'heterotrophic' ? 1.6 : 1.0;
         // Faster division cadence for heterotrophs
         if (this.type === 'heterotrophic') {
-            this.cellDivisionCooldown = 8.5; // slower base division cadence
+            this.cellDivisionCooldown = 18; // slower base division cadence
         }
         // Slower division cadence for decomposers
         if (this.type === 'decomposer') {
@@ -95,14 +95,14 @@ export class Organism {
             // Lower metabolic rate for decomposers so they need fewer nutrients
             metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.35 : 1.1),
             // Slightly lower reproduction threshold for decomposers (they reproduce with less energy)
-            reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 330 : 460), // higher threshold slows heterotroph reproduction
+            reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 330 : 1400), // much higher for heterotrophs
             // Buff heterotroph base maxSpeed substantially so they move faster
             maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 80 + Math.random() * 20 : 55 + Math.random() * 12),
             nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 1.4 : 0.75), // better uptake/use
             mutationRate: 0.05,
             lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 300), // more sustainable
             maxCells: this.type === 'decomposer' ? 3 : (7 + Math.floor(Math.random() * 10)), // larger heterotroph colonies
-            cellDivisionThreshold: this.type === 'photosynthetic' ? 85 : (this.type === 'decomposer' ? 90 : (55)) // heterotrophs require more energy to divide
+            cellDivisionThreshold: this.type === 'photosynthetic' ? 85 : (this.type === 'decomposer' ? 90 : (75)) // heterotrophs require more energy to divide
         };
         
         return baseGenome;
@@ -735,9 +735,9 @@ export class Organism {
     // NEW: Heterotrophic attack siphon vs photosynthetic prey
     attackPrey(prey, dt) {
         if (!prey || prey.isDead) return;
-        const damagePerCell = 0.05 * this.combatStrength; // increased damage
-        const stressPerCell = 2.0 * this.combatStrength;  // increased stress
-        const siphonEnergy = 14 * this.combatStrength;    // faster siphon
+        const damagePerCell = 0.02 * this.combatStrength; // reduced damage
+        const stressPerCell = 0.9 * this.combatStrength;  // reduced stress
+        const siphonEnergy = 5 * this.combatStrength;     // slower siphon
         
         // Damage a subset of prey cells (up to 6 random)
         const targetCount = Math.min(6, prey.cells.length);
@@ -1027,9 +1027,9 @@ export class Organism {
         const boost = this.getEnergyDivisionBoost();
         // Allow heterotrophs to reproduce at very high energy even if many cells are apoptotic or count is low
         if (this.type === 'heterotrophic') {
-            const effReproThresh = this.reproductionThreshold / Math.pow(boost, 1.0);
-            if (this.energy > 800) return this.reproduce(); // require higher extreme energy
-            if (this.cells.length < 20) return; // need more cells before reproducing
+            const effReproThresh = this.reproductionThreshold * 2.2 / Math.pow(boost, 0.1);
+            if (this.energy > 2400) return this.reproduce(); // much higher extreme energy
+            if (this.cells.length < 60) return; // need more cells before reproducing
             if (this.energy > effReproThresh) return this.reproduce();
         } else {
             const effReproThresh = this.reproductionThreshold / Math.pow(boost, 0.7);
@@ -1147,7 +1147,7 @@ export class Organism {
         // High energy boosts heterotroph combat while moving
         if (this.type === 'heterotrophic') {
             const b = this.getEnergyDivisionBoost();
-            this.combatStrength = 3.5 * Math.min(2.5, b);
+            this.combatStrength = 1.4 * Math.min(1.5, b);
         }
         let targetX = 0;
         let targetY = 0;
@@ -1416,8 +1416,8 @@ export class Organism {
     
     // NEW: Compute overall combat strength considering energy and cell count
     computeCombatStrength() {
-        const base = (this.type === 'heterotrophic') ? 3.5 : 1.0;
-        const energyBoost = (this.type === 'heterotrophic') ? Math.min(2.5, this.getEnergyDivisionBoost()) : 1.0;
+        const base = (this.type === 'heterotrophic') ? 1.2 : 1.0;
+        const energyBoost = (this.type === 'heterotrophic') ? Math.min(1.3, this.getEnergyDivisionBoost()) : 1.0;
         const cellMod = this.computeCellCountModifier();
         return base * energyBoost * cellMod;
     }
