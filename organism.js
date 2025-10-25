@@ -77,7 +77,7 @@ export class Organism {
         this.combatStrength = this.type === 'heterotrophic' ? 3.5 : 1.0;
         // Faster division cadence for heterotrophs
         if (this.type === 'heterotrophic') {
-            this.cellDivisionCooldown = 4.5; // require more time between divisions (nerf)
+            this.cellDivisionCooldown = 8.5; // slower base division cadence
         }
         // Slower division cadence for decomposers
         if (this.type === 'decomposer') {
@@ -95,14 +95,14 @@ export class Organism {
             // Lower metabolic rate for decomposers so they need fewer nutrients
             metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.35 : 1.1),
             // Slightly lower reproduction threshold for decomposers (they reproduce with less energy)
-            reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 330 : 340), // higher threshold slows division
+            reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 330 : 460), // higher threshold slows heterotroph reproduction
             // Buff heterotroph base maxSpeed substantially so they move faster
             maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 80 + Math.random() * 20 : 55 + Math.random() * 12),
             nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 1.4 : 0.75), // better uptake/use
             mutationRate: 0.05,
             lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 300), // more sustainable
             maxCells: this.type === 'decomposer' ? 3 : (7 + Math.floor(Math.random() * 10)), // larger heterotroph colonies
-            cellDivisionThreshold: this.type === 'photosynthetic' ? 85 : (this.type === 'decomposer' ? 90 : (38)) // decomposers divide slower; higher threshold
+            cellDivisionThreshold: this.type === 'photosynthetic' ? 85 : (this.type === 'decomposer' ? 90 : (55)) // heterotrophs require more energy to divide
         };
         
         return baseGenome;
@@ -1028,8 +1028,8 @@ export class Organism {
         // Allow heterotrophs to reproduce at very high energy even if many cells are apoptotic or count is low
         if (this.type === 'heterotrophic') {
             const effReproThresh = this.reproductionThreshold / Math.pow(boost, 1.0);
-            if (this.energy > 600) return this.reproduce();
-            if (this.cells.length < 15) return;
+            if (this.energy > 800) return this.reproduce(); // require higher extreme energy
+            if (this.cells.length < 20) return; // need more cells before reproducing
             if (this.energy > effReproThresh) return this.reproduce();
         } else {
             const effReproThresh = this.reproductionThreshold / Math.pow(boost, 0.7);
