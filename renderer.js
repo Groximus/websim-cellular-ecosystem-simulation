@@ -335,7 +335,7 @@ export class Renderer {
             ctx.globalAlpha = 0.3;
             ctx.beginPath();
             ctx.arc(organism.x, organism.y, organism.radius * 2, 0, Math.PI * 2);
-            ctx.fillStyle = `rgb(${255 * energyRatio}, ${100 * (1 - energyRatio)}, 0)`;
+            ctx.fillStyle = `rgb(${Math.floor(255 * energyRatio)}, ${Math.floor(100 * (1 - energyRatio))}, 0)`;
             ctx.fill();
         }
         
@@ -565,10 +565,17 @@ export class Renderer {
                 }
                 
                 // Average with neighbors
-                newPoints.push({
+                const avgPoint = {
                     x: (prev.x + current.x * 2 + next.x) / 4,
                     y: (prev.y + current.y * 2 + next.y) / 4
-                });
+                };
+                
+                // Final validation
+                if (Number.isFinite(avgPoint.x) && Number.isFinite(avgPoint.y)) {
+                    newPoints.push(avgPoint);
+                } else {
+                    newPoints.push(current);
+                }
             }
             
             smoothed = newPoints;
@@ -763,10 +770,20 @@ export class Renderer {
             ctx.globalAlpha = 0.15;
             ctx.beginPath();
             ctx.arc(organism.x, organism.y, maxDist * 1.1, 0, Math.PI * 2);
-            const gradient = ctx.createRadialGradient(organism.x, organism.y, maxDist * 0.8, organism.x, organism.y, maxDist * 1.1);
-            gradient.addColorStop(0, 'rgba(100, 150, 255, 0)');
-            gradient.addColorStop(1, 'rgba(100, 150, 255, 0.3)');
-            ctx.fillStyle = gradient;
+            
+            // Validate gradient parameters before creating
+            const innerRadius = Math.max(0, maxDist * 0.8);
+            const outerRadius = Math.max(innerRadius + 1, maxDist * 1.1);
+            
+            if (Number.isFinite(organism.x) && Number.isFinite(organism.y) && 
+                Number.isFinite(innerRadius) && Number.isFinite(outerRadius)) {
+                const gradient = ctx.createRadialGradient(organism.x, organism.y, innerRadius, organism.x, organism.y, outerRadius);
+                gradient.addColorStop(0, 'rgba(100, 150, 255, 0)');
+                gradient.addColorStop(1, 'rgba(100, 150, 255, 0.3)');
+                ctx.fillStyle = gradient;
+            } else {
+                ctx.fillStyle = 'rgba(100, 150, 255, 0.1)';
+            }
             ctx.fill();
             ctx.globalAlpha = 1.0;
         }
@@ -937,7 +954,7 @@ export class Renderer {
             // Pulsing effect for high electrical activity
             const electricPulse = electricalActivity > 0.9 ? (1 + Math.sin(Date.now() / 200) * 0.1) : 1;
             
-            ctx.strokeStyle = `rgba(${255 * (1 - electricalActivity)}, ${255 * healthRatio}, ${255 * electricalActivity}, ${0.3 + healthRatio * 0.4})`;
+            ctx.strokeStyle = `rgba(${Math.floor(255 * (1 - electricalActivity))}, ${Math.floor(255 * healthRatio)}, ${Math.floor(255 * electricalActivity)}, ${0.3 + healthRatio * 0.4})`;
             ctx.lineWidth = (1.5 * electricPulse) / this.zoomLevel;
             ctx.stroke();
             
@@ -958,45 +975,37 @@ export class Renderer {
                 ctx.strokeStyle = phaseColors[cell.cyclePhase] || 'rgba(255, 255, 255, 0.6)';
                 ctx.lineWidth = 2.5 / this.zoomLevel;
                 ctx.beginPath();
-                ctx.arc(x, y, cell.radius * 1.2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cell.cycleProgress);
+                const ringStart = -Math.PI / 2;
+                const ringEnd = ringStart + Math.PI * 2 * Math.max(0, Math.min(1, cell.cycleProgress));
+                ctx.arc(x, y, cell.radius * 1.2, ringStart, ringEnd);
                 ctx.stroke();
                 
                 // Add glow during mitosis
                 if (cell.cyclePhase === 'M' && cell.cycleProgress > 0.7) {
-                    ctx.globalAlpha = (cell.cycleProgress - 0.7) / 0.3;
-                    ctx.beginPath();
-                    ctx.arc(x, y, cell.radius * 1.4, 0, Math.PI * 2);
-                    ctx.strokeStyle = 'rgba(255, 255, 150, 0.8)';
-                    ctx.lineWidth = 3 / this.zoomLevel;
-                    ctx.stroke();
-                    ctx.globalAlpha = 1.0;
+                    const glowAlpha = (cell.cycleProgress - 0.7) / 0.3;
+                    if (Number.isFinite(glowAlpha)) {
+                        ctx.globalAlpha = glowAlpha;
+                        ctx.beginPath();
+                        ctx.arc(x, y, cell.radius * 1.4, 0, Math.PI * 2);
+                        ctx.strokeStyle = 'rgba(255, 255, 150, 0.8)';
+                        ctx.lineWidth = 3 / this.zoomLevel;
+                        ctx.stroke();
+                        ctx.globalAlpha = 1.0;
+                    }
                 }
             }
             
             // NEW: Show ROS level as animated red glow when high
             if (cell.rosLevel > 10 && this.zoomLevel > 0.5) {
                 const rosPulse = Math.sin(Date.now() / 300 + cell.relX) * 0.5 + 0.5;
-                ctx.globalAlpha = Math.min(0.4, cell.rosLevel / 50) * (0.5 + rosPulse * 0.5);
-                ctx.beginPath();
-                ctx.arc(x, y, cell.radius * (1.5 + rosPulse * 0.2), 0, Math.PI * 2);
-                ctx.fillStyle = 'rgba(255, 100, 0, 0.5)';
-                ctx.fill();
-                ctx.globalAlpha = 1.0;
-            }
-            
-            // NEW: Show differentiation marker
-            if (this.zoomLevel > 0.8 && cell.differentiationLevel > 0.2) {
-                const roleSymbols = {
-                    'protective': 'P',
-                    'metabolic': 'M',
-                    'structural': 'S'
-                };
-                
-                if (roleSymbols[cell.cellRole]) {
-                    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-                    ctx.font = `${8 / this.zoomLevel}px monospace`;
-                    ctx.textAlign = 'center';
-                    ctx.fillText(roleSymbols[cell.cellRole], x, y + 2);
+                const rosAlpha = Math.min(0.4, cell.rosLevel / 50) * (0.5 + rosPulse * 0.5);
+                if (Number.isFinite(rosAlpha)) {
+                    ctx.globalAlpha = rosAlpha;
+                    ctx.beginPath();
+                    ctx.arc(x, y, cell.radius * (1.5 + rosPulse * 0.2), 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(255, 100, 0, 0.5)';
+                    ctx.fill();
+                    ctx.globalAlpha = 1.0;
                 }
             }
             
@@ -1010,17 +1019,19 @@ export class Renderer {
                     const ringRadius = cell.radius * (2 + ringPhase * 1.5);
                     const ringAlpha = (1 - ringPhase) * 0.3 * signalIntensity;
                     
-                    ctx.globalAlpha = ringAlpha;
-                    ctx.beginPath();
-                    ctx.arc(x, y, ringRadius, 0, Math.PI * 2);
-                    
-                    if (cell.isApoptotic) {
-                        ctx.strokeStyle = 'rgba(255, 150, 0, 0.8)';
-                    } else {
-                        ctx.strokeStyle = 'rgba(150, 255, 150, 0.8)';
+                    if (Number.isFinite(ringRadius) && Number.isFinite(ringAlpha)) {
+                        ctx.globalAlpha = ringAlpha;
+                        ctx.beginPath();
+                        ctx.arc(x, y, ringRadius, 0, Math.PI * 2);
+                        
+                        if (cell.isApoptotic) {
+                            ctx.strokeStyle = 'rgba(255, 150, 0, 0.8)';
+                        } else {
+                            ctx.strokeStyle = 'rgba(150, 255, 150, 0.8)';
+                        }
+                        ctx.lineWidth = (2 - ring * 0.5) / this.zoomLevel;
+                        ctx.stroke();
                     }
-                    ctx.lineWidth = (2 - ring * 0.5) / this.zoomLevel;
-                    ctx.stroke();
                 }
                 
                 ctx.globalAlpha = 1.0;
