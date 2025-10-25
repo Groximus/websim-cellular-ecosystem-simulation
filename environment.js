@@ -192,18 +192,7 @@ export class Environment {
         
         // IMPROVEMENT: Decomposition - dead organisms become nutrient sources
         if (organism.isDead) {
-            // NEW: decomposer death spawns new age-0 decomposers from each cell (40% chance)
-            // Per request: on decomposer death, each cell has a 40% chance to spawn a new decomposer with a fresh age-0 cell
-            if (organism.type === 'decomposer') import('./organism.js').then(mod => {
-                const Organism = mod.Organism;
-                for (const cell of organism.cells) if (Math.random() < 0.4) {
-                    const nx = organism.x + cell.relX + (Math.random() - 0.5) * 12;
-                    const ny = organism.y + cell.relY + (Math.random() - 0.5) * 12;
-                    const child = new Organism(nx, ny, 'decomposer'); child.energy = 60; if (child.cells[0]) { child.cells[0].age = 0; child.cells[0].hunger = 0.2; }
-                    this.addOrganism(child);
-                }
-            }).catch(()=>{});
-            
+            // NEW: Record obituary before decomposition
             this.recordObituary(organism);
             
             this.decomposeOrganism(organism);
