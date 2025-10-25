@@ -698,6 +698,8 @@ export class Organism {
     // NEW: Heterotrophic target selection with priority and cooldown
     selectHuntingTarget() {
         if (!this.environment) return;
+        // Energy gate: only hunt when energy < 300
+        if (this.type === 'heterotrophic' && this.energy >= 300) { this.huntingTarget = null; return; }
 
         // Remember the previous target to avoid repeating immediately
         const prevId = this.huntingTarget ? this.huntingTarget.name : this.previousTargetId;
@@ -742,7 +744,7 @@ export class Organism {
         if (!prey || prey.isDead) return;
         const damagePerCell = 0.03 * this.combatStrength; // reduced damage
         const stressPerCell = 1.4 * this.combatStrength;  // reduced stress
-        const siphonEnergy = 9 * this.combatStrength;     // slower siphon
+        const siphonEnergy = 7.0 * this.combatStrength; // reduced energy gain
         
         // Damage a subset of prey cells (up to 6 random)
         const targetCount = Math.min(6, prey.cells.length);
@@ -757,7 +759,7 @@ export class Organism {
         // Gain nutrients and bolster useful stats; decomposers less bonus than photosynthetic
         const typeBonus = prey.type === 'photosynthetic' ? 1.6 : (prey.type === 'decomposer' ? 1.2 : 1.0);
         this.energy += siphonEnergy * typeBonus * 1.2 * dt;
-        this.energyReserves = Math.min(this.maxEnergyReserves, this.energyReserves + (siphonEnergy * 0.9 * dt));
+        this.energyReserves = Math.min(this.maxEnergyReserves, this.energyReserves + (siphonEnergy * 0.8 * dt)); // slightly less reserve gain
         
         // Slightly drain local nutrients from prey and add near attacker
         if (this.environment) {
@@ -1181,6 +1183,9 @@ export class Organism {
     // NEW: Intelligent movement with hunting and avoidance
     intelligentMovement(dt) {
         if (!this.environment) return;
+        
+        // Stop hunting when energy >= 700
+        if (this.type === 'heterotrophic' && this.energy >= 700) { this.huntingTarget = null; }
         
         const chemotaxisStrength = 50;
         // High energy boosts heterotroph combat while moving
