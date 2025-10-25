@@ -244,7 +244,12 @@ export class UI {
                 Metabolic: ${organism.genome.metabolicRate.toFixed(2)}<br>
                 Efficiency: ${organism.genome.nutrientEfficiency.toFixed(2)}<br>
                 Max Speed: ${organism.genome.maxSpeed.toFixed(1)}<br>
-                Lifespan: ${organism.genome.lifespan.toFixed(0)}s
+                Lifespan: ${organism.genome.lifespan.toFixed(0)}s<br>
+                Aggression: ${organism.genome.aggression.toFixed(2)}<br>
+                Adhesion Affinity: ${organism.genome.adhesionAffinity.toFixed(2)}<br>
+                Toxin Tolerance: ${organism.genome.toxinTolerance.toFixed(2)}<br>
+                Chlorophyll Density: ${organism.genome.chlorophyllDensity.toFixed(2)}<br>
+                Repair Capacity: ${organism.genome.repairCapacity.toFixed(2)}
                 </small>
             </div>
             <div style="margin-top: 4px;">
