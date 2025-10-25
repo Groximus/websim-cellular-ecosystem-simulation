@@ -700,8 +700,15 @@ export class Organism {
     // NEW: Heterotrophic target selection with priority and cooldown
     selectHuntingTarget() {
         if (!this.environment) return;
-        // Energy gate: only hunt when energy < 300
-        if (this.type === 'heterotrophic' && this.energy >= 300) { this.huntingTarget = null; return; }
+        // Hunting starts below 300 and persists until reaching 700
+        if (this.type === 'heterotrophic') {
+            if (this.energy >= 700) { this.huntingTarget = null; return; }
+            if (this.energy >= 300) {
+                // Keep current target (do not retarget or stop) until 700 is reached
+                if (this.huntingTarget && !this.huntingTarget.isDead) return;
+                return;
+            }
+        }
 
         // Remember the previous target to avoid repeating immediately
         const prevId = this.huntingTarget ? this.huntingTarget.name : this.previousTargetId;
