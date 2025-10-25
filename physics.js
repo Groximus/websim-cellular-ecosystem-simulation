@@ -88,8 +88,10 @@ export class Physics {
         // Objects moving apart - no collision response needed
         if (dvn > 0) return false;
         
-        // Coefficient of restitution (0 = perfectly inelastic, 1 = perfectly elastic)
-        const restitution = 0.7;
+        // Coefficient of restitution - photosynthetic organisms more bouncy (better combat)
+        const isObj1Photo = obj1.type === 'photosynthetic';
+        const isObj2Photo = obj2.type === 'photosynthetic';
+        const restitution = (isObj1Photo || isObj2Photo) ? 0.75 : 0.7; // buffed bounce for photosynthetics
         
         // Collision impulse magnitude
         const impulseMagnitude = -(1 + restitution) * dvn / (1/obj1.mass + 1/obj2.mass);

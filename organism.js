@@ -90,19 +90,16 @@ export class Organism {
     }
     
     createGenome() {
-        // IMPROVEMENT: Genetic traits that can be inherited and mutated
+        // Lower metabolic rate for decomposers so they need fewer nutrients
         const baseGenome = {
-            // Lower metabolic rate for decomposers so they need fewer nutrients
             metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.35 : 1.1),
-            // Slightly lower reproduction threshold for decomposers (they reproduce with less energy)
-            reproductionThreshold: this.type === 'photosynthetic' ? 360 : (this.type === 'decomposer' ? 330 : 900), // higher threshold slows heterotroph reproduction
-            // Buff heterotroph base maxSpeed substantially so they move faster
-            maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 80 + Math.random() * 20 : 55 + Math.random() * 12),
-            nutrientEfficiency: this.type === 'photosynthetic' ? 1.0 : (this.type === 'decomposer' ? 1.4 : 0.75), // better uptake/use
+            reproductionThreshold: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 330 : 900), // buffed photosynthetic threshold slightly
+            maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 80 + Math.random() * 20 : 65 + Math.random() * 15), // buffed photosynthetic speed
+            nutrientEfficiency: this.type === 'photosynthetic' ? 1.1 : (this.type === 'decomposer' ? 1.4 : 0.75), // buffed photosynthetic efficiency
             mutationRate: 0.05,
-            lifespan: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 300 : 300), // more sustainable
-            maxCells: this.type === 'decomposer' ? 3 : (7 + Math.floor(Math.random() * 10)), // larger heterotroph colonies
-            cellDivisionThreshold: this.type === 'photosynthetic' ? 85 : (this.type === 'decomposer' ? 90 : (75)) // heterotrophs require more energy to divide
+            lifespan: this.type === 'photosynthetic' ? 340 : (this.type === 'decomposer' ? 300 : 300), // buffed photosynthetic lifespan
+            maxCells: this.type === 'decomposer' ? 3 : (7 + Math.floor(Math.random() * 10)),
+            cellDivisionThreshold: this.type === 'photosynthetic' ? 75 : (this.type === 'decomposer' ? 90 : 75) // buffed division threshold
         };
         
         return baseGenome;
@@ -523,27 +520,24 @@ export class Organism {
         // Photosynthesis: 6 CO2 + 6 H2O + light → C6H12O6 + 6 O2
         // Efficiency: ~3-6% of light energy converted (we use 5%)
         
-        const lightEnergy = this.environment.lightIntensity * 18 * dt * tempFactor; // boosted light capture
+        const lightEnergy = this.environment.lightIntensity * 20 * dt * tempFactor; // increased from 18
         const co2Available = this.environment.getFieldValue(this.environment.co2, this.x, this.y);
         
-        // Limited by light or CO2 (Liebig's law of minimum)
-        const maxPhotosynthesis = Math.min(lightEnergy * 0.07, co2Available * 1.5); // higher efficiency and CO2 cap
+        const maxPhotosynthesis = Math.min(lightEnergy * 0.08, co2Available * 1.6); // increased efficiency and CO2 cap
         
         if (maxPhotosynthesis > 0) {
-            this.energy += maxPhotosynthesis * this.cells.length * 1.4; // stronger ATP yield
+            this.energy += maxPhotosynthesis * this.cells.length * 1.6; // increased from 1.4
             
-            // Consume CO2
             this.environment.modifyFieldValue(
                 this.environment.co2,
                 this.x, this.y,
                 -maxPhotosynthesis * 0.6 * dt
             );
             
-            // GREATLY increase oxygen production from photosynthesis
             this.environment.modifyFieldValue(
                 this.environment.oxygen,
                 this.x, this.y,
-                maxPhotosynthesis * 1.0 * dt
+                maxPhotosynthesis * 1.1 * dt // increased oxygen production
             );
             
             // NEW: Create photosynthesis particle effects
@@ -1442,8 +1436,8 @@ export class Organism {
     
     // NEW: Compute overall combat strength considering energy and cell count
     computeCombatStrength() {
-        const base = (this.type === 'heterotrophic') ? 2.0 : (this.type === 'photosynthetic' ? 1.2 : 1.0);
-        const energyBoost = (this.type === 'heterotrophic') ? Math.min(1.3, this.getEnergyDivisionBoost()) : 1.0;
+        const base = (this.type === 'heterotrophic') ? 2.0 : (this.type === 'photosynthetic' ? 1.5 : 1.0); // buffed photosynthetic base combat
+        const energyBoost = (this.type === 'heterotrophic') ? Math.min(1.3, this.getEnergyDivisionBoost()) : (this.type === 'photosynthetic' ? Math.min(1.4, Math.sqrt(this.energy / 100)) : 1.0); // added energy boost for photosynthetics
         const cellMod = this.computeCellCountModifier();
         return base * energyBoost * cellMod;
     }
