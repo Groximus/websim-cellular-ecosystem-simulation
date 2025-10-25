@@ -43,6 +43,9 @@ export class Organism {
         this.symbioticPartners = [];
         this.symbiosisBonus = 0;
         
+        // NEW: Photosynthetic cluster bonus (nearby photosynthetics strengthen combat/resistance)
+        this.psClusterBonus = 0;
+        
         // NEW: Cell division tracking
         this.timeSinceLastDivision = 0;
         this.cellDivisionCooldown = 6; // slightly slower baseline division
@@ -1333,6 +1336,9 @@ export class Organism {
         this.symbioticPartners = [];
         this.symbiosisBonus = 0;
         
+        // NEW: Track nearby photosynthetic neighbors for cluster effects
+        let psNeighborCount = 0;
+        
         for (const other of nearby) {
             if (other === this || other.isDead) continue;
             
@@ -1359,9 +1365,32 @@ export class Organism {
                 }
             }
             
+            // NEW: Photosynthetic clustering — gain small bonuses when near other photosynthetics
+            if (this.type === 'photosynthetic' && other.type === 'photosynthetic') {
+                if (dist < this.radius * 3) {
+                    psNeighborCount++;
+                    this.symbioticPartners.push(other);
+                    // Small energy gain for cooperative clustering
+                    this.energy += 0.6 * dt;
+                }
+            }
+            
             // Same-type cooperation for defense
             if (this.type === other.type && dist < this.radius * 4) {
                 this.symbiosisBonus += 0.5 * dt; // Safety in numbers
+            }
+        }
+        
+        // NEW: Smoothly apply cluster bonus (caps at ~0.2)
+        const targetCluster = Math.min(0.2, psNeighborCount * 0.05);
+        this.psClusterBonus += (targetCluster - this.psClusterBonus) * 0.5; // smooth towards target
+        
+        // NEW: Slight resistance boost to photosynthetic cells when clustered
+        if (this.type === 'photosynthetic' && psNeighborCount > 0) {
+            for (const cell of this.cells) {
+                // Increase stress resistance and nudge membrane integrity slightly
+                cell.stressResistance = Math.min(3.0, cell.stressResistance + 0.02 * dt * psNeighborCount);
+                cell.membraneIntegrity = Math.min(1.0, cell.membraneIntegrity + 0.003 * dt * psNeighborCount);
             }
         }
     }
@@ -1451,7 +1480,9 @@ export class Organism {
         const base = (this.type === 'heterotrophic') ? 2.0 : (this.type === 'photosynthetic' ? 1.5 : 1.0); // buffed photosynthetic base combat
         const energyBoost = (this.type === 'heterotrophic') ? Math.min(1.3, this.getEnergyDivisionBoost()) : (this.type === 'photosynthetic' ? Math.min(1.4, Math.sqrt(this.energy / 100)) : 1.0); // added energy boost for photosynthetics
         const cellMod = this.computeCellCountModifier();
-        return base * energyBoost * cellMod;
+        // NEW: Photosynthetic cluster bonus (up to +20% strength when near other photosynthetics)
+        const clusterBoost = (this.type === 'photosynthetic') ? (1 + Math.min(0.2, this.psClusterBonus)) : 1;
+        return base * energyBoost * cellMod * clusterBoost;
     }
     
     getInfo() {
