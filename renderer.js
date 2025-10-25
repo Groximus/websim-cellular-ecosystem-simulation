@@ -909,6 +909,14 @@ export class Renderer {
                 continue;
             }
             
+            // NEW: read genome trait modifiers
+            const genome = organism.genome || {};
+            const gAgg = Math.max(0.5, Number.isFinite(genome.aggression) ? genome.aggression : 1);
+            const gAdh = Math.max(0.5, Number.isFinite(genome.adhesionAffinity) ? genome.adhesionAffinity : 1);
+            const gTox = Math.max(0.5, Number.isFinite(genome.toxinTolerance) ? genome.toxinTolerance : 1);
+            const gChl = Math.max(0.5, Number.isFinite(genome.chlorophyllDensity) ? genome.chlorophyllDensity : 1);
+            const gRep = Math.max(0.5, Number.isFinite(genome.repairCapacity) ? genome.repairCapacity : 1);
+            
             // NEW: Pulse effect during mitosis
             let radiusMultiplier = 1.0;
             if (cell.cyclePhase === 'M') {
@@ -937,6 +945,12 @@ export class Renderer {
             if (organism.type === 'photosynthetic') { g = Math.min(255, 100 + healthFactor * 155); b = 50; }
             else if (organism.type === 'decomposer') { const br = Math.min(180, 80 + healthFactor * 100); r = br; g = br * 0.7; b = 50; }
             else { r = Math.min(255, 100 + healthFactor * 155); g = 100; b = 100; }
+            // NEW: Chlorophyll Density tint for photosynthetic types
+            if (organism.type === 'photosynthetic') {
+                const chlBoost = Math.min(1.4, gChl);
+                g = Math.min(255, Math.floor(g * chlBoost));
+                b = Math.max(0, Math.floor(b * (1 + (chlBoost - 1) * 0.3)));
+            }
             // Age greying: 0 at birth → 1 at 100s
             const ageT = Math.min(1, cell.age / 100);
             const grey = 170; r = Math.round(r*(1-ageT) + grey*ageT); g = Math.round(g*(1-ageT) + grey*ageT); b = Math.round(b*(1-ageT) + grey*ageT);
@@ -993,6 +1007,73 @@ export class Renderer {
             ctx.strokeStyle = `rgba(${Math.floor(255 * (1 - electricalActivity))}, ${Math.floor(255 * healthRatio)}, ${Math.floor(255 * electricalActivity)}, ${0.3 + healthRatio * 0.4})`;
             ctx.lineWidth = (1.5 * electricPulse) / this.zoomLevel;
             ctx.stroke();
+            
+            // NEW: Genome visual encodings
+            // 1) Aggression: red dashed outer ring
+            if (gAgg > 1.05 && this.zoomLevel > 0) {
+                ctx.save();
+                const dashUnit = Math.max(1, 4 / this.zoomLevel);
+                const gapUnit = Math.max(1, 2 / this.zoomLevel);
+                const density = Math.min(3, (gAgg - 1) * 2 + 1);
+                ctx.setLineDash([dashUnit, gapUnit / density]);
+                ctx.lineWidth = Math.max(0.8 / this.zoomLevel, (gAgg - 1) * 1.5 / this.zoomLevel);
+                ctx.strokeStyle = `rgba(255, 80, 80, ${Math.min(0.85, 0.4 + (gAgg - 1) * 0.6)})`;
+                ctx.beginPath();
+                ctx.arc(x, y, cell.radius * 1.28, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.restore();
+            }
+            // 2) Adhesion Affinity: thicker blue halo
+            if (gAdh > 1.02) {
+                ctx.save();
+                ctx.globalAlpha = Math.min(0.5, 0.15 + (gAdh - 1) * 0.4);
+                ctx.lineWidth = Math.max(1 / this.zoomLevel, (gAdh - 1) * 3 / this.zoomLevel);
+                ctx.strokeStyle = 'rgba(100, 180, 255, 0.9)';
+                ctx.beginPath();
+                ctx.arc(x, y, cell.radius * 1.18, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+            // 3) Toxin Tolerance: purple dotted ring
+            if (gTox > 1.02) {
+                ctx.save();
+                const dot = Math.max(0.8, 1.6 / this.zoomLevel);
+                const gap = Math.max(1.2, 4 / this.zoomLevel);
+                ctx.setLineDash([dot, gap]);
+                ctx.lineCap = 'round';
+                ctx.lineWidth = Math.max(0.8 / this.zoomLevel, (gTox - 1) * 1.2 / this.zoomLevel);
+                ctx.strokeStyle = `rgba(180, 100, 255, ${Math.min(0.8, 0.3 + (gTox - 1) * 0.6)})`;
+                ctx.beginPath();
+                ctx.arc(x, y, cell.radius * 1.38, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.restore();
+            }
+            // 4) Chlorophyll Density inner ring (photosynthetic only)
+            if (organism.type === 'photosynthetic' && gChl > 1.02) {
+                ctx.save();
+                ctx.globalAlpha = Math.min(0.7, 0.25 + (gChl - 1) * 0.5);
+                ctx.lineWidth = 1.8 / this.zoomLevel;
+                ctx.strokeStyle = 'rgba(120, 255, 140, 0.9)';
+                ctx.beginPath();
+                ctx.arc(x, y, cell.radius * 0.55, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+            // 5) Repair Capacity: soft white glow ring
+            if (gRep > 1.02) {
+                ctx.save();
+                ctx.globalAlpha = Math.min(0.6, 0.2 + (gRep - 1) * 0.5);
+                ctx.shadowColor = 'rgba(255,255,255,0.8)';
+                ctx.shadowBlur = Math.max(2, 10 / this.zoomLevel);
+                ctx.lineWidth = 1.2 / this.zoomLevel;
+                ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+                ctx.beginPath();
+                ctx.arc(x, y, cell.radius * 1.06, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
             
             // Nucleus (simplified)
             ctx.beginPath();
