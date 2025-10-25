@@ -467,7 +467,7 @@ export class Environment {
         this.degradeToxins(dt);
 
         // NEW: Border toxin emission
-        this.emitBorderToxins(dt);
+        // this.emitBorderToxins(dt);
     }
     
     // NEW: Continuously emit toxins along the world borders

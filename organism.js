@@ -883,22 +883,18 @@ export class Organism {
         const w = this.environment.width;
         const h = this.environment.height;
         const r = Math.max(5, this.radius); // safety radius
-        const restitution = 0.6; // damping on bounce
 
+        // Wrap-around: when crossing a border, appear on the opposite side
         if (this.x - r < 0) {
-            this.x = r;
-            if (this.vx < 0) this.vx = -this.vx * restitution;
-        } else if (this.x + r > w) {
             this.x = w - r;
-            if (this.vx > 0) this.vx = -this.vx * restitution;
+        } else if (this.x + r > w) {
+            this.x = r;
         }
 
         if (this.y - r < 0) {
-            this.y = r;
-            if (this.vy < 0) this.vy = -this.vy * restitution;
-        } else if (this.y + r > h) {
             this.y = h - r;
-            if (this.vy > 0) this.vy = -this.vy * restitution;
+        } else if (this.y + r > h) {
+            this.y = r;
         }
     }
 
@@ -1307,22 +1303,18 @@ export class Organism {
         const w = this.environment.width;
         const h = this.environment.height;
         const r = Math.max(5, this.radius); // safety radius
-        const restitution = 0.6; // damping on bounce
 
+        // Wrap-around: when crossing a border, appear on the opposite side
         if (this.x - r < 0) {
-            this.x = r;
-            if (this.vx < 0) this.vx = -this.vx * restitution;
-        } else if (this.x + r > w) {
             this.x = w - r;
-            if (this.vx > 0) this.vx = -this.vx * restitution;
+        } else if (this.x + r > w) {
+            this.x = r;
         }
 
         if (this.y - r < 0) {
-            this.y = r;
-            if (this.vy < 0) this.vy = -this.vy * restitution;
-        } else if (this.y + r > h) {
             this.y = h - r;
-            if (this.vy > 0) this.vy = -this.vy * restitution;
+        } else if (this.y + r > h) {
+            this.y = r;
         }
     }
 
