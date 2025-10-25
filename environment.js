@@ -195,18 +195,27 @@ export class Environment {
             // NEW: Record obituary before decomposition
             this.recordObituary(organism);
             
-            // NEW: On decomposer death, 25% per cell spawns a new age-0 decomposer
-            if (organism.type === 'decomposer') {
-                import('./organism.js').then(m => {
-                    const O = m.Organism;
-                    for (const c of organism.cells) if (Math.random() < 0.25) {
-                        const cx = organism.x + c.relX, cy = organism.y + c.relY;
-                        const child = new O(cx, cy, 'decomposer');
-                        if (child.cells && child.cells[0]) child.cells[0].age = 0; // ensure age-0 cell
-                        child.energy = 80;
-                        this.addOrganism(child);
+            // NEW: For decomposers, each cell has 25% chance to spawn a new decomposer organism at cell position
+            if (organism.type === 'decomposer' && organism.cells && organism.cells.length > 0) {
+                import('./organism.js').then(mod => {
+                    const NewOrganism = mod.Organism;
+                    for (const cell of organism.cells) {
+                        if (Math.random() < 0.25) {
+                            const worldX = organism.x + cell.relX;
+                            const worldY = organism.y + cell.relY;
+                            const offspring = new NewOrganism(worldX, worldY, 'decomposer');
+                            // ensure fresh start
+                            offspring.generation = 1;
+                            // explicitly set the new cell(s) age to 0s
+                            if (offspring.cells && offspring.cells.length > 0) {
+                                for (const c of offspring.cells) c.age = 0;
+                            }
+                            // add to environment
+                            this.addOrganism(offspring);
+                        }
                     }
-                    this.logEvent('birth', 'Decomposer spore burst on death');
+                }).catch(() => {
+                    // if dynamic import fails, skip spawning
                 });
             }
             
