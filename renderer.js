@@ -306,9 +306,7 @@ export class Renderer {
         for (let y = 0; y < field.height; y++) {
             for (let x = 0; x < field.width; x++) {
                 const value = field.data[y * field.width + x];
-                // amplify oxygen ('cyan') more strongly than other fields
-                const multiplier = (color === 'cyan') ? 120 : 30;
-                const intensity = Math.min(255, value * multiplier);
+                const intensity = Math.min(255, value * 80); // increased multiplier for stronger visibility
                 
                 if (color === 'green') {
                     ctx.fillStyle = `rgb(0, ${intensity}, 0)`;
@@ -675,43 +673,28 @@ export class Renderer {
         
         // NEW: Enhanced oxygen visualization - more visible
         const oxygen = this.environment.oxygen;
-        // stronger, more saturated oxygen overlay
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.5;
+        ctx.globalAlpha = 0.40; // increased from 0.25 to make oxygen overlay brighter
         
         for (let y = 0; y < oxygen.height; y++) {
             for (let x = 0; x < oxygen.width; x++) {
                 const value = oxygen.data[y * oxygen.width + x];
-                if (value > 0.03) { // show weaker pockets too
-                    // higher multiplier for obvious cyan intensity
-                    const intensity = Math.min(255, value * 120);
-                    ctx.fillStyle = `rgb(0, ${intensity}, ${intensity})`;
+                if (value > 0.02) { // lower threshold so low oxygen still shows faintly
+                    const intensity = Math.min(255, value * 120); // increased multiplier for stronger cyan
+                    // use a slightly greener-cyan to appear brighter on dark background
+                    const g = Math.min(255, Math.floor(intensity * 1.0));
+                    const b = Math.min(255, Math.floor(intensity * 1.0));
+                    ctx.fillStyle = `rgb(0, ${g}, ${b})`; // cyan
                     ctx.fillRect(
                         x * oxygen.resolution,
                         y * oxygen.resolution,
                         oxygen.resolution,
                         oxygen.resolution
                     );
-                    
-                    // soft glow for high oxygen (>0.4)
-                    if (value > 0.4) {
-                        const worldX = (x + 0.5) * oxygen.resolution;
-                        const worldY = (y + 0.5) * oxygen.resolution;
-                        const glowRadius = oxygen.resolution * (2 + value * 6);
-                        const g = ctx.createRadialGradient(worldX, worldY, 0, worldX, worldY, glowRadius);
-                        g.addColorStop(0, `rgba(100,255,255,${Math.min(0.5, value)})`);
-                        g.addColorStop(1, 'rgba(0,0,0,0)');
-                        ctx.fillStyle = g;
-                        ctx.globalAlpha = Math.min(0.35, value * 0.25);
-                        ctx.fillRect(worldX - glowRadius, worldY - glowRadius, glowRadius * 2, glowRadius * 2);
-                        ctx.globalAlpha = 0.5;
-                    }
                 }
             }
         }
-        ctx.globalCompositeOperation = 'source-over';
         
-         // NEW: Render toxin zones as red overlay
+        // NEW: Render toxin zones as red overlay
         const toxins = this.environment.toxins;
         ctx.globalAlpha = 0.3;
         
