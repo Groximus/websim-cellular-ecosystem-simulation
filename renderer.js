@@ -254,7 +254,7 @@ export class Renderer {
         }
         
         // Render organisms (with culling)
-        if (this.visualizationMode !== 'toxins' && this.visualizationMode !== 'minimal') {
+        if (this.visualizationMode !== 'minimal') {
             for (const organism of this.environment.organisms) {
                 if (this.isInView(organism, viewBounds)) {
                     this.renderOrganism(organism);
@@ -269,19 +269,19 @@ export class Renderer {
         }
         
         // Render particles
-        if (this.visualizationMode !== 'toxins' && this.visualizationMode !== 'minimal') {
+        if (this.visualizationMode !== 'minimal') {
             this.renderParticles();
         }
         
         // Render selection
-        if (this.environment.selectedOrganism && this.visualizationMode !== 'minimal' && this.visualizationMode !== 'toxins') {
+        if (this.environment.selectedOrganism && this.visualizationMode !== 'minimal') {
             this.renderSelection(this.environment.selectedOrganism);
         }
         
         ctx.restore();
         
         // IMPROVEMENT: Render minimap
-        if (this.showMinimap && this.visualizationMode !== 'minimal' && this.visualizationMode !== 'toxins') {
+        if (this.showMinimap && this.visualizationMode !== 'minimal') {
             this.renderMinimap();
         }
         
