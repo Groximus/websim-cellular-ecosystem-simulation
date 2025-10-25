@@ -215,6 +215,14 @@ export class Organism {
             cell.update(dt, this.environment, this.x, this.y, this);
         }
         
+        // Discard oldest cell if count > 5 and average age > 40 (photosynthetic/heterotrophic)
+        const avgAge = this.cells.reduce((s, c) => s + (c.age || 0), 0) / Math.max(1, this.cells.length);
+        if ((this.type === 'photosynthetic' || this.type === 'heterotrophic') && this.cells.length > 5 && avgAge > 40) {
+            let oldest = 0;
+            for (let i = 1; i < this.cells.length; i++) if ((this.cells[i].age || 0) > (this.cells[oldest].age || 0)) oldest = i;
+            this.removeCell(this.cells[oldest]);
+        }
+        
         // NEW: Decomposers become slightly stronger with age
         if (this.type === 'decomposer') {
             const avgAge = this.cells.reduce((s, c) => s + c.age, 0) / Math.max(1, this.cells.length);
