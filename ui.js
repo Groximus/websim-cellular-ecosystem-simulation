@@ -195,15 +195,16 @@ export class UI {
         
         // Cell details
         let cellDetails = '';
-        const cell = selectedCell || organism.cells[0]; // NEW: prefer selected cell
+        const cell = selectedCell || organism.cells[0];
         if (cell) {
+            const cellOxygenPercent = Math.min(100, cell.oxygen * 100);
             cellDetails = `
                 <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1);">
                     <strong>Cell Details ${selectedCell ? '(Selected)' : ''}:</strong><br>
                     <small>
                     Cycle: ${cell.cyclePhase} (${(cell.cycleProgress * 100).toFixed(0)}%)<br>
                     Membrane: ${(cell.membraneIntegrity * 100).toFixed(0)}% | ${cell.membranePotential.toFixed(0)} mV<br>
-                    ROS: ${cell.rosLevel.toFixed(1)} | Damage: ${cell.oxidativeDamage.toFixed(1)}<br>
+                    O₂: ${cellOxygenPercent.toFixed(1)}% | ROS: ${cell.rosLevel.toFixed(1)} | Damage: ${cell.oxidativeDamage.toFixed(1)}<br>
                     Stress: ${cell.stressLevel.toFixed(1)} | HSPs: ${cell.heatShockProteins.toFixed(0)}<br>
                     Hunger: ${(cell.hunger * 100).toFixed(0)}%<br>
                     Role: ${cell.cellRole} (${(cell.differentiationLevel * 100).toFixed(0)}%)<br>
@@ -224,6 +225,7 @@ export class UI {
             <div><strong>Name:</strong> ${organism.name}</div>
             <div><strong>Type:</strong> ${info.type}</div>
             <div><strong>Avg Hunger:</strong> ${ (parseFloat(info.avgHunger) * 100).toFixed(0) }%</div>
+            <div><strong>Avg Oxygen:</strong> ${info.avgOxygen}%</div>
             <div><strong>Cells:</strong> ${info.cells} ${info.senescent > 0 ? `(${info.senescent} senescent)` : ''}</div>
             <div><strong>Energy:</strong> ${info.energy} ATP</div>
             <div><strong>Reserves:</strong> ${info.reserves}</div>

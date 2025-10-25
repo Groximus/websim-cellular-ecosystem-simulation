@@ -671,6 +671,26 @@ export class Renderer {
             }
         }
         
+        // NEW: Enhanced oxygen visualization - more visible
+        const oxygen = this.environment.oxygen;
+        ctx.globalAlpha = 0.25; // increased from 0.3 for toxins
+        
+        for (let y = 0; y < oxygen.height; y++) {
+            for (let x = 0; x < oxygen.width; x++) {
+                const value = oxygen.data[y * oxygen.width + x];
+                if (value > 0.05) {
+                    const intensity = Math.min(255, value * 60); // increased multiplier
+                    ctx.fillStyle = `rgb(0, ${intensity}, ${intensity})`; // cyan
+                    ctx.fillRect(
+                        x * oxygen.resolution,
+                        y * oxygen.resolution,
+                        oxygen.resolution,
+                        oxygen.resolution
+                    );
+                }
+            }
+        }
+        
         // NEW: Render toxin zones as red overlay
         const toxins = this.environment.toxins;
         ctx.globalAlpha = 0.3;

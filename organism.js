@@ -1451,7 +1451,11 @@ export class Organism {
         const avgTelomere = this.cells.reduce((sum, c) => sum + c.telomereLength, 0) / this.cells.length;
         const avgDNADamage = this.cells.reduce((sum, c) => sum + c.dnaDamage, 0) / this.cells.length;
         const senescentCells = this.cells.filter(c => c.isSenescent).length;
-        const avgAge = this.cells.reduce((sum, c) => sum + c.age, 0) / Math.max(1, this.cells.length); // NEW
+        const avgAge = this.cells.reduce((sum, c) => sum + c.age, 0) / Math.max(1, this.cells.length);
+        
+        // NEW: Calculate average oxygen percentage
+        const avgOxygenLevel = this.cells.reduce((sum, c) => sum + c.oxygen, 0) / Math.max(1, this.cells.length);
+        const avgOxygenPercent = Math.min(100, avgOxygenLevel * 100);
         
         const avgHunger = this.getAverageHunger();
         
@@ -1460,7 +1464,7 @@ export class Organism {
             cells: this.cells.length,
             energy: this.energy.toFixed(1),
             reserves: this.energyReserves.toFixed(1),
-            age: avgAge.toFixed(1), // NEW: organism age = average cell age
+            age: avgAge.toFixed(1),
             avgHunger: (avgHunger).toFixed(2),
             generation: this.generation,
             radius: this.radius.toFixed(1),
@@ -1471,7 +1475,8 @@ export class Organism {
             geneTransfers: this.geneticExchanges,
             avgTelomere: avgTelomere.toFixed(1),
             dnaDamage: avgDNADamage.toFixed(1),
-            senescent: senescentCells
+            senescent: senescentCells,
+            avgOxygen: avgOxygenPercent.toFixed(1) // NEW
         };
     }
 }

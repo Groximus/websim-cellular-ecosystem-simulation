@@ -778,11 +778,11 @@ export class Cell {
         const permeability = 0.1 * this.membraneIntegrity;
         const area = 2 * Math.PI * this.radius; // Cell surface area (2D)
         
-        // Oxygen diffusion (high permeability)
+        // Oxygen diffusion (reduced permeability)
         const extO2 = environment.getFieldValue(environment.oxygen, x, y);
-        const o2Flux = permeability * area * (extO2 - this.oxygen) * dt * 2.0;
+        const o2Flux = permeability * area * (extO2 - this.oxygen) * dt * 0.8; // reduced from 2.0
         this.oxygen += o2Flux;
-        environment.modifyFieldValue(environment.oxygen, x, y, -o2Flux * 0.5);
+        environment.modifyFieldValue(environment.oxygen, x, y, -o2Flux * 0.3); // reduced environmental impact
         
         // Glucose transport (via GLUT transporters)
         const extGlucose = environment.getFieldValue(environment.nutrients, x, y);
@@ -815,6 +815,40 @@ export class Cell {
         
         // NEW: Metabolic pathway selection
         this.selectMetabolicPathway(dt);
+        
+        // NEW: Low oxygen penalty - affects cell health and efficiency
+        const oxygenLevel = Math.max(0, Math.min(1, this.oxygen));
+        const oxygenDeficiency = Math.max(0, 1 - oxygenLevel * 2); // 0-1 scale
+        
+        // Type-specific oxygen sensitivity
+        let oxygenPenalty = 1.0;
+        if (this.type === 'heterotrophic') {
+            oxygenPenalty = 1 + (oxygenDeficiency * 0.5); // most affected
+        } else if (this.type === 'photosynthetic') {
+            oxygenPenalty = 1 + (oxygenDeficiency * 0.3); // average effect
+        } else if (this.type === 'decomposer') {
+            oxygenPenalty = 1 + (oxygenDeficiency * 0.15); // least affected
+        }
+        
+        // Apply oxygen deficiency effects
+        if (oxygenDeficiency > 0.2) {
+            // Reduce ATP generation efficiency
+            this.metabolicEfficiency *= Math.pow(0.98, oxygenDeficiency * oxygenPenalty * dt);
+            
+            // Increase stress and ROS in low oxygen (ironically)
+            this.stressLevel += oxygenDeficiency * oxygenPenalty * 3 * dt;
+            this.rosLevel += oxygenDeficiency * oxygenPenalty * 1 * dt;
+            
+            // Membrane integrity suffers in hypoxia
+            this.membraneIntegrity -= oxygenDeficiency * oxygenPenalty * 0.005 * dt;
+            
+            // Anti-health effects
+            this.antioxidants -= oxygenDeficiency * oxygenPenalty * 0.5 * dt;
+            this.heatShockProteins *= Math.pow(0.99, oxygenDeficiency * oxygenPenalty * dt);
+            
+            // Hunger increases faster without oxygen
+            this.hunger += oxygenDeficiency * oxygenPenalty * 0.008 * dt;
+        }
         
         if (this.glucose > 0.1 && this.oxygen > 0.01) {
             // Apply metabolic efficiency from aging and damage
