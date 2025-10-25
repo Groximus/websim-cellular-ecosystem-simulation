@@ -81,7 +81,8 @@ export class Organism {
         }
         // Slower division cadence for decomposers
         if (this.type === 'decomposer') {
-            this.cellDivisionCooldown = 12; // slower division for decomposers
+            // Make decomposers take twice as long to divide
+            this.cellDivisionCooldown = 24; // doubled from 12
         }
         
         this.updatePhysicalProperties();
@@ -99,7 +100,8 @@ export class Organism {
             mutationRate: 0.05,
             lifespan: this.type === 'photosynthetic' ? 340 : (this.type === 'decomposer' ? 300 : 300), // buffed photosynthetic lifespan
             maxCells: this.type === 'decomposer' ? 3 : (7 + Math.floor(Math.random() * 10)),
-            cellDivisionThreshold: this.type === 'photosynthetic' ? 75 : (this.type === 'decomposer' ? 90 : 75) // buffed division threshold
+            // Make decomposer cell division requirements twice as high (harder/slower to produce new cells)
+            cellDivisionThreshold: this.type === 'photosynthetic' ? 75 : (this.type === 'decomposer' ? 180 : 75) // decomposer doubled from 90 -> 180
         };
         
         return baseGenome;
