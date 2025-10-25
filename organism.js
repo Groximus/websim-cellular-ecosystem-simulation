@@ -1038,6 +1038,11 @@ export class Organism {
     
     checkReproduction() {
         const boost = this.getEnergyDivisionBoost();
+        // Require at least one young cell (<10s) for heterotrophic and photosynthetic reproduction
+        if ((this.type === 'heterotrophic' || this.type === 'photosynthetic')) {
+            const hasYoungCell = this.cells.some(c => (c.age || 0) < 10);
+            if (!hasYoungCell) return;
+        }
         // Allow heterotrophs to reproduce at very high energy even if many cells are apoptotic or count is low
         if (this.type === 'heterotrophic') {
             const effReproThresh = this.reproductionThreshold * 1.4 / Math.pow(boost, 0.2);
@@ -1069,6 +1074,54 @@ export class Organism {
         offspring.generation = this.generation + 1;
         const boost = this.getEnergyDivisionBoost();
         offspring.energy = this.reproductionCost * 0.8 * Math.pow(boost, 0.8);
+        
+        // Seed offspring using parent's youngest cell for heterotrophic/photosynthetic
+        if ((this.type === 'heterotrophic' || this.type === 'photosynthetic') && this.cells.length > 0 && offspring.cells.length > 0) {
+            // Find youngest cell
+            let youngest = this.cells[0];
+            for (const c of this.cells) {
+                if ((c.age || 0) < (youngest.age || 0)) youngest = c;
+            }
+            const oc = offspring.cells[0];
+            // Copy key physiological state from youngest cell, reset fragile flags/ages
+            oc.age = 0;
+            oc.isDead = false;
+            oc.isApoptotic = false;
+            oc.apoptosisType = null;
+            oc.radius = youngest.radius;
+            oc.mass = youngest.mass;
+            oc.atp = youngest.atp;
+            oc.glucose = youngest.glucose;
+            oc.oxygen = youngest.oxygen;
+            oc.membraneIntegrity = Math.min(1, youngest.membraneIntegrity);
+            oc.membranePotential = youngest.membranePotential;
+            oc.telomereLength = youngest.telomereLength;
+            oc.divisionCount = youngest.divisionCount;
+            oc.hayflickLimit = youngest.hayflickLimit;
+            oc.mutationAccumulation = youngest.mutationAccumulation;
+            oc.dnaRepairCapacity = youngest.dnaRepairCapacity;
+            oc.proteasomeActivity = youngest.proteasomeActivity;
+            oc.chaperoneProteins = youngest.chaperoneProteins;
+            oc.antioxidants = youngest.antioxidants;
+            oc.stressResistance = youngest.stressResistance;
+            oc.adhesionStrength = youngest.adhesionStrength;
+            oc.ecmAround = Math.max(0, youngest.ecmAround * 0.5);
+            oc.cellRole = youngest.cellRole;
+            oc.differentiationLevel = youngest.differentiationLevel;
+            // Reduce inherited damages
+            oc.dnaDamage = Math.max(0, youngest.dnaDamage * 0.3);
+            oc.misfoldedProteins = Math.max(0, youngest.misfoldedProteins * 0.25);
+            oc.oxidativeDamage = Math.max(0, youngest.oxidativeDamage * 0.3);
+            oc.damagedOrganelles = Math.max(0, youngest.damagedOrganelles * 0.3);
+            oc.stressLevel = Math.max(0, youngest.stressLevel * 0.3);
+            oc.rosLevel = Math.max(0, youngest.rosLevel * 0.3);
+            oc.cyclePhase = 'G1';
+            oc.cycleProgress = 0;
+            oc.cyclinsLevel = 0;
+            oc.readyForDivision = false;
+            oc.dnaContent = 1;
+            oc.hunger = Math.max(0, youngest.hunger * 0.5);
+        }
         
         // remove multicellular split: offspring always starts with a single age-0 cell
         // if (this.cells.length > 1) {
