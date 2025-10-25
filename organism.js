@@ -784,7 +784,8 @@ export class Organism {
         
         if (oxygen > 0.01 && this.energy > 10) {
             const respirationRate = 1.0 * dt * this.cells.length * tempFactor;
-            const oxygenUsed = Math.min(oxygen * 0.1, respirationRate);
+            // Consume three times less oxygen overall (reduced uptake)
+            const oxygenUsed = Math.min(oxygen * (0.1 / 3), respirationRate);
             
             // Consume O2
             this.environment.modifyFieldValue(
