@@ -197,7 +197,9 @@ export class Organism {
     getEffectiveMaxSpeed() {
         const base = this.genome.maxSpeed;
         const boost = this.type === 'heterotrophic' ? Math.min(2.5, this.getEnergyDivisionBoost()) : 1;
-        return base * boost;
+        // Small speed buff when organism has low cell count (1–2 cells)
+        const lowCellSpeedBoost = (this.cells.length <= 2) ? 1.15 : 1.0;
+        return base * boost * lowCellSpeedBoost;
     }
     
     update(dt) {
@@ -1341,7 +1343,7 @@ export class Organism {
         this.symbioticPartners = [];
         this.symbiosisBonus = 0;
         
-        // NEW: Track nearby photosynthetic neighbors for cluster effects
+        // Remove photosynthetic clustering effects
         let psNeighborCount = 0;
         
         for (const other of nearby) {
@@ -1370,15 +1372,7 @@ export class Organism {
                 }
             }
             
-            // NEW: Photosynthetic clustering — gain small bonuses when near other photosynthetics
-            if (this.type === 'photosynthetic' && other.type === 'photosynthetic') {
-                if (dist < this.radius * 3) {
-                    psNeighborCount++;
-                    this.symbioticPartners.push(other);
-                    // Small energy gain for cooperative clustering
-                    this.energy += 0.6 * dt;
-                }
-            }
+            // Photosynthetic clustering bonus removed
             
             // Same-type cooperation for defense
             if (this.type === other.type && dist < this.radius * 4) {
@@ -1386,18 +1380,11 @@ export class Organism {
             }
         }
         
-        // NEW: Smoothly apply cluster bonus (caps at ~0.2)
-        const targetCluster = Math.min(0.2, psNeighborCount * 0.05);
-        this.psClusterBonus += (targetCluster - this.psClusterBonus) * 0.5; // smooth towards target
+        // Explicitly clear any cluster bonus each frame
+        this.psClusterBonus = 0;
         
-        // NEW: Slight resistance boost to photosynthetic cells when clustered
-        if (this.type === 'photosynthetic' && psNeighborCount > 0) {
-            for (const cell of this.cells) {
-                // Increase stress resistance and nudge membrane integrity slightly
-                cell.stressResistance = Math.min(3.0, cell.stressResistance + 0.02 * dt * psNeighborCount);
-                cell.membraneIntegrity = Math.min(1.0, cell.membraneIntegrity + 0.003 * dt * psNeighborCount);
-            }
-        }
+        // Remove resistance boost tied to photosynthetic clustering
+        // (No additional stressResistance or membraneIntegrity changes here)
     }
     
     // NEW: Cell sorting in multicellular organisms (like in real development)
@@ -1469,25 +1456,17 @@ export class Organism {
     // NEW: Cell-count-based combat scaling with stronger penalty for heterotrophs
     computeCellCountModifier() {
         const n = Math.max(1, this.cells.length);
-        // Scale up to 8 cells; below that, apply penalty
-        const t = Math.min(1, n / 8);
-        if (this.type === 'heterotrophic') {
-            // 1 cell => 0.35x, grows to 1.0x by ~8 cells
-            return 0.35 + 0.65 * t;
-        } else {
-            // Others less penalized: 1 cell => 0.6x, to 1.0x by ~8 cells
-            return 0.6 + 0.4 * t;
-        }
+        // Small debuff when low cell count (1–2 cells), otherwise no debuff
+        return (n <= 2) ? 0.9 : 1.0;
     }
     
     // NEW: Compute overall combat strength considering energy and cell count
     computeCombatStrength() {
-        const base = (this.type === 'heterotrophic') ? 2.0 : (this.type === 'photosynthetic' ? 1.5 : 1.0); // buffed photosynthetic base combat
-        const energyBoost = (this.type === 'heterotrophic') ? Math.min(1.3, this.getEnergyDivisionBoost()) : (this.type === 'photosynthetic' ? Math.min(1.4, Math.sqrt(this.energy / 100)) : 1.0); // added energy boost for photosynthetics
+        const base = (this.type === 'heterotrophic') ? 2.0 : (this.type === 'photosynthetic' ? 1.5 : 1.0);
+        const energyBoost = (this.type === 'heterotrophic') ? Math.min(1.3, this.getEnergyDivisionBoost()) : (this.type === 'photosynthetic' ? Math.min(1.4, Math.sqrt(this.energy / 100)) : 1.0);
         const cellMod = this.computeCellCountModifier();
-        // NEW: Photosynthetic cluster bonus (up to +20% strength when near other photosynthetics)
-        const clusterBoost = (this.type === 'photosynthetic') ? (1 + Math.min(0.2, this.psClusterBonus)) : 1;
-        return base * energyBoost * cellMod * clusterBoost;
+        // Photosynthetic cluster bonus removed
+        return base * energyBoost * cellMod;
     }
     
     getInfo() {
