@@ -65,7 +65,7 @@ export class Organism {
         // Metabolism constants - now derived from genome
         this.baseMetabolicRate = this.genome.metabolicRate;
         this.reproductionThreshold = this.genome.reproductionThreshold;
-        this.reproductionCost = 140;
+        this.reproductionCost = 240;
         
         // Grid position for spatial partitioning
         this.gridX = 0;
@@ -78,16 +78,16 @@ export class Organism {
         this.combatStrength = this.type === 'heterotrophic' ? 2.6 : 1.0;
         // Faster division cadence for heterotrophs
         if (this.type === 'heterotrophic') {
-            this.cellDivisionCooldown = 18; // slower base division cadence
+            this.cellDivisionCooldown = 18; // globally slower baseline division
+            this.reproductionCooldown = 24; // globally slower reproduction
         }
         // Slower division cadence for decomposers
         if (this.type === 'decomposer') {
-            // Make decomposers take twice as long to divide
-            this.cellDivisionCooldown = 24; // doubled from 12
-            this.reproductionCooldown = 40; // long cooldown before new organism
-            this.reproductionCost = 220;    // higher energy cost to reproduce
+            this.cellDivisionCooldown = 36; // further slowed for decomposers
+            this.reproductionCooldown = 60; // longer cooldown before new organism
+            this.reproductionCost = 320;    // higher energy cost to reproduce
         } else {
-            this.reproductionCooldown = 12;
+            this.reproductionCooldown = 24;
         }
         this.timeSinceLastReproduction = 0;
         
@@ -100,14 +100,13 @@ export class Organism {
         // Lower metabolic rate for decomposers so they need fewer nutrients
         const baseGenome = {
             metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.35 : 1.1),
-            reproductionThreshold: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 540 : 900), // doubled for decomposers
-            maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 80 + Math.random() * 20 : 65 + Math.random() * 15), // buffed photosynthetic speed
-            nutrientEfficiency: this.type === 'photosynthetic' ? 1.1 : (this.type === 'decomposer' ? 1.4 : 0.75), // buffed photosynthetic efficiency
+            reproductionThreshold: this.type === 'photosynthetic' ? 480 : (this.type === 'decomposer' ? 900 : 1400),
+            maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 80 + Math.random() * 20 : 65 + Math.random() * 15),
+            nutrientEfficiency: this.type === 'photosynthetic' ? 1.1 : (this.type === 'decomposer' ? 1.4 : 0.75),
             mutationRate: 0.05,
-            lifespan: this.type === 'photosynthetic' ? 340 : (this.type === 'decomposer' ? 300 : 300), // buffed photosynthetic lifespan
+            lifespan: this.type === 'photosynthetic' ? 340 : (this.type === 'decomposer' ? 300 : 300),
             maxCells: this.type === 'decomposer' ? 3 : (7 + Math.floor(Math.random() * 10)),
-            // Make decomposer cell division requirements twice as high (harder/slower to produce new cells)
-            cellDivisionThreshold: this.type === 'photosynthetic' ? 75 : (this.type === 'decomposer' ? 180 : 75) // decomposer doubled from 90 -> 180
+            cellDivisionThreshold: this.type === 'photosynthetic' ? 140 : (this.type === 'decomposer' ? 300 : 140)
         };
         
         return baseGenome;
@@ -939,7 +938,7 @@ export class Organism {
         }
         
         // Cell division costs energy (reduced cost)
-        const divisionCost = 25;
+        const divisionCost = 45;
         this.energy -= divisionCost;
         
         // Create new cell adjacent to dividing cell

@@ -1074,17 +1074,17 @@ export class Cell {
         
         switch (this.cyclePhase) {
             case 'G1': // Growth phase 1
-                this.cycleProgress += dt * 0.03 * reproductionModifier; // Faster progression
+                this.cycleProgress += dt * 0.0225 * reproductionModifier; // slower progression
                 
                  // G1 checkpoint: check for sufficient size and nutrients (very lenient)
-                if (this.cycleProgress > 1.0 && this.atp > 38 && this.cyclinsLevel > (this.organism?.type === 'heterotrophic' ? 0.22 : 0.25)) { // slightly raise heterotroph threshold (nerf)
+                if (this.cycleProgress > 1.0 && this.atp > 38 && this.cyclinsLevel > (this.organism?.type === 'heterotrophic' ? 0.35 : 0.40)) {
                      this.cyclePhase = 'S';
                      this.cycleProgress = 0;
                  }
                 break;
                 
             case 'S': // DNA synthesis phase
-                this.cycleProgress += dt * 0.02 * reproductionModifier; // Faster
+                this.cycleProgress += dt * 0.015 * reproductionModifier; // slower
                 
                 // DNA replication requires ATP
                 this.atp -= 1.0 * dt; // Further reduced cost
@@ -1100,12 +1100,12 @@ export class Cell {
                 break;
                 
             case 'G2': // Growth phase 2
-                this.cycleProgress += dt * 0.025 * reproductionModifier; // Faster
+                this.cycleProgress += dt * 0.01875 * reproductionModifier; // slower
                 
                  // G2 checkpoint: check for DNA damage (more lenient)
                  const hasSignificantDamage = this.oxidativeDamage > 40 || this.membraneIntegrity < 0.25; // More tolerant
                 
-                 if (this.cycleProgress > 1.0 && !hasSignificantDamage && this.cyclinsLevel > (this.organism?.type === 'heterotrophic' ? 0.55 : 0.6)) { // heterotrophs slightly more lenient
+                 if (this.cycleProgress > 1.0 && !hasSignificantDamage && this.cyclinsLevel > (this.organism?.type === 'heterotrophic' ? 0.70 : 0.75)) {
                      this.cyclePhase = 'M';
                      this.cycleProgress = 0;
                  } else if (hasSignificantDamage) {
@@ -1117,7 +1117,7 @@ export class Cell {
                 break;
                 
             case 'M': // Mitosis
-                this.cycleProgress += dt * 0.04 * reproductionModifier; // Faster mitosis
+                this.cycleProgress += dt * 0.03 * reproductionModifier; // slower mitosis
                 this.atp -= 1.5 * dt; // Reduced from 2
                 
                 if (this.cycleProgress > 1.0) {
