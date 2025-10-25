@@ -180,7 +180,9 @@ export class Cell {
     update(dt, environment, orgX, orgY, organism) {
         // Store reference to organism for event logging
         this.organism = organism;
-        this.age += dt; // NEW: accumulate cell age
+        const overEnergy = organism ? Math.max(0, organism.energy - 500) : 0;
+        const ageAccel = 1 + Math.pow(overEnergy / 500, 1.3); // non-linear: more over => faster aging
+        this.age += dt * ageAccel; // accelerate aging when energy > 500
         
         if (this.isApoptotic) {
             this.executeApoptosis(dt);
