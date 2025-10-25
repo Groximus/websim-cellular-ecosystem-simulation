@@ -780,7 +780,7 @@ export class Cell {
         
         // Oxygen diffusion (reduced permeability)
         const extO2 = environment.getFieldValue(environment.oxygen, x, y);
-        const o2Flux = permeability * area * (extO2 - this.oxygen) * dt * 0.8; // reduced from 2.0
+        const o2Flux = permeability * area * (extO2 - this.oxygen) * dt * 1.6; // increased from 0.8
         this.oxygen += o2Flux;
         environment.modifyFieldValue(environment.oxygen, x, y, -o2Flux * 0.3); // reduced environmental impact
         

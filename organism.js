@@ -537,7 +537,7 @@ export class Organism {
             this.environment.modifyFieldValue(
                 this.environment.oxygen,
                 this.x, this.y,
-                maxPhotosynthesis * 1.1 * dt // increased oxygen production
+                maxPhotosynthesis * 1.8 * dt // increased oxygen production from 1.1
             );
             
             // NEW: Create photosynthesis particle effects
