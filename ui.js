@@ -80,6 +80,8 @@ export class UI {
             if (e.key === '2') this.simulation.renderer.setVisualizationMode('nutrients');
             if (e.key === '3') this.simulation.renderer.setVisualizationMode('oxygen');
             if (e.key === '4') this.simulation.renderer.setVisualizationMode('energy');
+            if (e.key === '5') this.simulation.renderer.setVisualizationMode('toxins'); // NEW: toxic waste mode
+            if (e.key === '0') this.simulation.renderer.setVisualizationMode('minimal'); // NEW: minimal mode
             if (e.key === 'm') this.simulation.renderer.toggleMinimap();
         });
         
@@ -244,12 +246,7 @@ export class UI {
                 Metabolic: ${organism.genome.metabolicRate.toFixed(2)}<br>
                 Efficiency: ${organism.genome.nutrientEfficiency.toFixed(2)}<br>
                 Max Speed: ${organism.genome.maxSpeed.toFixed(1)}<br>
-                Lifespan: ${organism.genome.lifespan.toFixed(0)}s<br>
-                Aggression: ${organism.genome.aggression.toFixed(2)}<br>
-                Adhesion Affinity: ${organism.genome.adhesionAffinity.toFixed(2)}<br>
-                Toxin Tolerance: ${organism.genome.toxinTolerance.toFixed(2)}<br>
-                Chlorophyll Density: ${organism.genome.chlorophyllDensity.toFixed(2)}<br>
-                Repair Capacity: ${organism.genome.repairCapacity.toFixed(2)}
+                Lifespan: ${organism.genome.lifespan.toFixed(0)}s
                 </small>
             </div>
             <div style="margin-top: 4px;">

@@ -106,14 +106,9 @@ export class Organism {
             mutationRate: 0.05,
             lifespan: this.type === 'photosynthetic' ? 340 : (this.type === 'decomposer' ? 300 : 300),
             maxCells: this.type === 'decomposer' ? 3 : (7 + Math.floor(Math.random() * 10)),
-            cellDivisionThreshold: this.type === 'photosynthetic' ? 140 : (this.type === 'decomposer' ? 300 : 140),
-            // NEW genome traits:
-            aggression: this.type === 'heterotrophic' ? 1.3 : 1.0,
-            adhesionAffinity: this.type === 'photosynthetic' ? 1.15 : 1.0,
-            toxinTolerance: this.type === 'decomposer' ? 1.8 : (this.type === 'heterotrophic' ? 1.6 : 0.9),
-            chlorophyllDensity: this.type === 'photosynthetic' ? 1.3 : 1.0,
-            repairCapacity: this.type === 'heterotrophic' ? 1.4 : (this.type === 'decomposer' ? 1.2 : 1.0)
+            cellDivisionThreshold: this.type === 'photosynthetic' ? 140 : (this.type === 'decomposer' ? 300 : 140)
         };
+        
         return baseGenome;
     }
     
@@ -157,8 +152,6 @@ export class Organism {
         cell.telomereLength = avgTel;
         // Give initial cell more ATP to jumpstart growth
         cell.atp = 120;
-        // NEW: apply genome modifiers to initial cell
-        this.applyGenomeToCell(cell);
     }
     
     // NEW: return average hunger across all cells (0-1)
@@ -492,14 +485,6 @@ export class Organism {
         if (this.cells.length === 0) this.isDead = true;
     }
     
-    // NEW: Apply genome-driven modifiers to a cell
-    applyGenomeToCell(cell) {
-        cell.adhesionStrength = Math.min(1, cell.adhesionStrength * this.genome.adhesionAffinity);
-        cell.stressResistance *= this.genome.toxinTolerance;
-        cell.dnaRepairCapacity *= this.genome.repairCapacity;
-        cell.damageSensitivity *= 1 / Math.max(0.5, this.genome.repairCapacity);
-    }
-    
     metabolize(dt) {
         if (!this.environment) return;
         
@@ -546,7 +531,7 @@ export class Organism {
         const lightEnergy = this.environment.lightIntensity * 20 * dt * tempFactor; // increased from 18
         const co2Available = this.environment.getFieldValue(this.environment.co2, this.x, this.y);
         
-        const maxPhotosynthesis = Math.min(lightEnergy * 0.08, co2Available * 1.6) * this.genome.chlorophyllDensity;
+        const maxPhotosynthesis = Math.min(lightEnergy * 0.08, co2Available * 1.6); // increased efficiency and CO2 cap
         
         if (maxPhotosynthesis > 0) {
             this.energy += maxPhotosynthesis * this.cells.length * 1.6; // increased from 1.4
@@ -752,9 +737,9 @@ export class Organism {
     // NEW: Heterotrophic attack siphon vs photosynthetic prey
     attackPrey(prey, dt) {
         if (!prey || prey.isDead) return;
-        const damagePerCell = 0.03 * this.combatStrength * this.genome.aggression;
-        const stressPerCell = 1.4 * this.combatStrength * this.genome.aggression;
-        const siphonEnergy = 9 * this.combatStrength * (0.9 + 0.2 * (this.genome.aggression - 1));
+        const damagePerCell = 0.03 * this.combatStrength; // reduced damage
+        const stressPerCell = 1.4 * this.combatStrength;  // reduced stress
+        const siphonEnergy = 9 * this.combatStrength;     // slower siphon
         
         // Damage a subset of prey cells (up to 6 random)
         const targetCount = Math.min(6, prey.cells.length);
@@ -999,8 +984,6 @@ export class Organism {
         dividingCell.readyForDivision = false;
         dividingCell.dnaContent = 1;
         newCell.dnaContent = 1;
-        // NEW: apply genome modifiers to new cell
-        this.applyGenomeToCell(newCell);
         
         this.cells.push(newCell);
         this.updatePhysicalProperties();
@@ -1468,7 +1451,7 @@ export class Organism {
         const base = (this.type === 'heterotrophic') ? 2.0 : (this.type === 'photosynthetic' ? 1.5 : 1.0); // buffed photosynthetic base combat
         const energyBoost = (this.type === 'heterotrophic') ? Math.min(1.3, this.getEnergyDivisionBoost()) : (this.type === 'photosynthetic' ? Math.min(1.4, Math.sqrt(this.energy / 100)) : 1.0); // added energy boost for photosynthetics
         const cellMod = this.computeCellCountModifier();
-        return base * energyBoost * cellMod * Math.max(0.6, this.genome.aggression);
+        return base * energyBoost * cellMod;
     }
     
     getInfo() {

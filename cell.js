@@ -984,10 +984,6 @@ export class Cell {
         if (this.type === 'heterotrophic') {
             repairRate += 0.008; // bonus baseline repair
         }
-        // Genome-level repair capacity (from organism)
-        if (this.organism && this.organism.genome) {
-            repairRate *= Math.max(0.5, this.organism.genome.repairCapacity);
-        }
         // Antioxidants help repair machinery availability
         repairRate += Math.min(0.02, this.antioxidants * 0.0004);
         // Heat shock proteins (chaperones) accelerate membrane repair machinery

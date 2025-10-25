@@ -580,15 +580,13 @@ export class Environment {
         if (organism.type === 'decomposer') {
             return;
         }
-        
-        // NEW: genome-level toxin tolerance reduces damage
-        const genomeTol = Math.max(0.5, organism.genome?.toxinTolerance || 1.0);
+
         if (toxinLevel > 0.1) {
             for (const cell of organism.cells) {
-                cell.rosLevel += toxinLevel * 5 * toxinFactor * dt / genomeTol;
-                cell.stressLevel += toxinLevel * 3 * toxinFactor * dt / genomeTol;
+                cell.rosLevel += toxinLevel * 5 * toxinFactor * dt;
+                cell.stressLevel += toxinLevel * 3 * toxinFactor * dt;
             }
-            organism.energy -= toxinLevel * 10 * toxinFactor * dt / genomeTol;
+            organism.energy -= toxinLevel * 10 * toxinFactor * dt;
         }
         // Scale waste effects per type (decomposers resist waste strongly)
         // Also reduce waste sensitivity for heterotrophs (more tolerant)
