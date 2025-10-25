@@ -442,6 +442,13 @@ export class Renderer {
             const next = membranePoints[(i + 1) % membranePoints.length];
             const nextNext = membranePoints[(i + 2) % membranePoints.length];
             
+            // Validate points before using
+            if (!Number.isFinite(current.x) || !Number.isFinite(current.y) ||
+                !Number.isFinite(next.x) || !Number.isFinite(next.y) ||
+                !Number.isFinite(nextNext.x) || !Number.isFinite(nextNext.y)) {
+                continue;
+            }
+            
             // Control point between current and next
             const cpx = (next.x + nextNext.x) / 2;
             const cpy = (next.y + nextNext.y) / 2;
@@ -520,7 +527,15 @@ export class Renderer {
                 }
             }
             
-            points.push(furthestPoint);
+            // Validate before adding
+            if (Number.isFinite(furthestPoint.x) && Number.isFinite(furthestPoint.y)) {
+                points.push(furthestPoint);
+            }
+        }
+        
+        // Ensure we have points
+        if (points.length < 3) {
+            return points;
         }
         
         // Smooth the points
@@ -529,6 +544,8 @@ export class Renderer {
     
     // NEW: Smooth membrane points for organic appearance
     smoothMembranePoints(points, iterations) {
+        if (points.length < 3) return points;
+        
         let smoothed = [...points];
         
         for (let iter = 0; iter < iterations; iter++) {
@@ -538,6 +555,14 @@ export class Renderer {
                 const prev = smoothed[(i - 1 + smoothed.length) % smoothed.length];
                 const current = smoothed[i];
                 const next = smoothed[(i + 1) % smoothed.length];
+                
+                // Validate all points before averaging
+                if (!Number.isFinite(prev.x) || !Number.isFinite(prev.y) ||
+                    !Number.isFinite(current.x) || !Number.isFinite(current.y) ||
+                    !Number.isFinite(next.x) || !Number.isFinite(next.y)) {
+                    newPoints.push(current);
+                    continue;
+                }
                 
                 // Average with neighbors
                 newPoints.push({
@@ -664,6 +689,11 @@ export class Renderer {
     
     renderOrganism(organism) {
         const ctx = this.ctx;
+        
+        // NEW: Safety check for invalid organism
+        if (!organism || !organism.cells || organism.cells.length === 0) {
+            return;
+        }
         
         // NEW: Check if organism recently divided (visual feedback)
         if (organism.timeSinceLastDivision < 2 && organism.cells.length > 1) {
@@ -820,6 +850,11 @@ export class Renderer {
         for (const cell of organism.cells) {
             const x = organism.x + cell.relX;
             const y = organism.y + cell.relY;
+            
+            // Validate coordinates
+            if (!Number.isFinite(x) || !Number.isFinite(y)) {
+                continue;
+            }
             
             // NEW: Pulse effect during mitosis
             let radiusMultiplier = 1.0;
