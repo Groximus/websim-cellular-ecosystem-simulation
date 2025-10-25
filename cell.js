@@ -781,10 +781,18 @@ export class Cell {
         // Oxygen diffusion (reduced permeability)
         const extO2 = environment.getFieldValue(environment.oxygen, x, y);
         // Reduce oxygen flux into cells by ~3x to make oxygen consumption much lower
-        const o2Flux = permeability * area * (extO2 - this.oxygen) * dt * 0.533 * (this.type === 'decomposer' ? 1/3 : 1.0); // ~1.6 / 3
+        const heteroBoost = this.type === 'heterotrophic' ? 1.8 : 1.0;
+        const o2Flux = permeability * area * (extO2 - this.oxygen) * dt * 0.533 * (this.type === 'decomposer' ? 1/3 : 1.0) * heteroBoost;
         // Cells take up oxygen but draw far less from the environment
         this.oxygen += o2Flux;
-        environment.modifyFieldValue(environment.oxygen, x, y, -o2Flux * 0.03 * (this.type === 'decomposer' ? 1/3 : 1.0)); // environmental drain scaled
+        environment.modifyFieldValue(environment.oxygen, x, y, -o2Flux * 0.03 * (this.type === 'decomposer' ? 1/3 : 1.0) * heteroBoost); // environmental drain scaled
+        // Heterotrophs slightly deplete O2 in a wider ring around each cell
+        if (this.type === 'heterotrophic') {
+            const ringR = this.radius * 2.5;
+            for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+                environment.modifyFieldValue(environment.oxygen, x + Math.cos(a) * ringR, y + Math.sin(a) * ringR, -Math.max(0, o2Flux) * 0.005);
+            }
+        }
         
         // Glucose transport (via GLUT transporters)
         const extGlucose = environment.getFieldValue(environment.nutrients, x, y);
@@ -826,7 +834,7 @@ export class Cell {
         // Type-specific oxygen sensitivity
         let oxygenPenalty = 1.0;
         if (this.type === 'heterotrophic') {
-            oxygenPenalty = 1 + (oxygenDeficiency * 0.5); // most affected
+            oxygenPenalty = 1 + (oxygenDeficiency * 0.8); // stronger hypoxia penalty
         } else if (this.type === 'photosynthetic') {
             oxygenPenalty = 1 + (oxygenDeficiency * 0.3); // average effect
         } else if (this.type === 'decomposer') {
@@ -851,6 +859,13 @@ export class Cell {
             
             // Hunger increases faster without oxygen
             this.hunger += oxygenDeficiency * oxygenPenalty * 0.008 * dt;
+            
+            // Extra heterotroph-specific hypoxia damage and mild stress
+            if (this.type === 'heterotrophic') {
+                this.misfoldedProteins += oxygenDeficiency * 2.0 * dt;
+                this.dnaDamage += oxygenDeficiency * 1.2 * dt;
+                this.stressLevel += oxygenDeficiency * 0.8 * dt;
+            }
         }
         
         if (this.glucose > 0.1 && this.oxygen > 0.01) {
