@@ -46,6 +46,7 @@ export class Organism {
         // NEW: Cell division tracking
         this.timeSinceLastDivision = 0;
         this.cellDivisionCooldown = 6; // slightly slower baseline division
+        this.reproductionCooldown = 12;
         
         // NEW: Horizontal gene transfer tracking
         this.geneticExchanges = 0;
@@ -83,7 +84,12 @@ export class Organism {
         if (this.type === 'decomposer') {
             // Make decomposers take twice as long to divide
             this.cellDivisionCooldown = 24; // doubled from 12
+            this.reproductionCooldown = 40; // long cooldown before new organism
+            this.reproductionCost = 220;    // higher energy cost to reproduce
+        } else {
+            this.reproductionCooldown = 12;
         }
+        this.timeSinceLastReproduction = 0;
         
         this.updatePhysicalProperties();
         // NEW: initialize combat strength with cell-count-based scaling
@@ -94,7 +100,7 @@ export class Organism {
         // Lower metabolic rate for decomposers so they need fewer nutrients
         const baseGenome = {
             metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.35 : 1.1),
-            reproductionThreshold: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 270 : 900), // reduced from 330
+            reproductionThreshold: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 540 : 900), // doubled for decomposers
             maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 80 + Math.random() * 20 : 65 + Math.random() * 15), // buffed photosynthetic speed
             nutrientEfficiency: this.type === 'photosynthetic' ? 1.1 : (this.type === 'decomposer' ? 1.4 : 0.75), // buffed photosynthetic efficiency
             mutationRate: 0.05,
@@ -198,6 +204,7 @@ export class Organism {
         // this.age += dt; // remove direct age accumulation, age is derived from cells now
         this.timeSinceLastDivision += dt;
         this.huntingCooldown = Math.max(0, this.duntingCooldown - dt);
+        this.timeSinceLastReproduction += dt;
         
         // Update all cells (pass organism reference for cell-cell interactions)
         for (const cell of this.cells) {
@@ -1025,9 +1032,8 @@ export class Organism {
             if (this.cells.length < 40) return; // need more cells before reproducing
             if (this.energy > effReproThresh) return this.reproduce();
         } else if (this.type === 'decomposer') {
-            // NEW: Decomposers reproduce more easily than photosynthetics
-            const effReproThresh = this.reproductionThreshold * 0.9 / Math.pow(boost, 0.5);
-            if (this.energy > effReproThresh) return this.reproduce();
+            const effReproThresh = this.reproductionThreshold * 2.0 / Math.pow(boost, 0.5);
+            if (this.timeSinceLastReproduction >= this.reproductionCooldown && this.energy > effReproThresh) return this.reproduce();
         } else {
             const effReproThresh = this.reproductionThreshold / Math.pow(boost, 0.7);
             if (this.energy > effReproThresh) this.reproduce();
@@ -1036,8 +1042,8 @@ export class Organism {
     
     reproduce() {
         // Binary fission with genetic inheritance and mutation
-        
         this.energy -= this.reproductionCost;
+        this.timeSinceLastReproduction = 0;
         
         // Create offspring with mutated genome
         const offspring = new Organism(
