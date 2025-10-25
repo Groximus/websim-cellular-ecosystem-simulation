@@ -570,7 +570,7 @@ export class Environment {
         if (organism.type === 'decomposer') {
             toxinFactor = 0.02;
         } else if (organism.type === 'photosynthetic') {
-            toxinFactor = 3.0;
+            toxinFactor = 2.2;
         } else if (organism.type === 'heterotrophic') {
             // Buff heterotroph resistance substantially
             toxinFactor = 0.03;

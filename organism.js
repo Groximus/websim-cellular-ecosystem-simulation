@@ -1442,7 +1442,7 @@ export class Organism {
     
     // NEW: Compute overall combat strength considering energy and cell count
     computeCombatStrength() {
-        const base = (this.type === 'heterotrophic') ? 2.0 : 1.0;
+        const base = (this.type === 'heterotrophic') ? 2.0 : (this.type === 'photosynthetic' ? 1.2 : 1.0);
         const energyBoost = (this.type === 'heterotrophic') ? Math.min(1.3, this.getEnergyDivisionBoost()) : 1.0;
         const cellMod = this.computeCellCountModifier();
         return base * energyBoost * cellMod;
