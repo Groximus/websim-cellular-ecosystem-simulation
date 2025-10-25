@@ -756,7 +756,7 @@ export class Organism {
         
         // Gain nutrients and bolster useful stats; decomposers less bonus than photosynthetic
         const typeBonus = prey.type === 'photosynthetic' ? 1.6 : (prey.type === 'decomposer' ? 1.2 : 1.0);
-        this.energy += siphonEnergy * typeBonus * 1.2 * dt;
+        this.energy += siphonEnergy * typeBonus * 1.0 * dt; // reduced from 1.2
         this.energyReserves = Math.min(this.maxEnergyReserves, this.energyReserves + (siphonEnergy * 0.9 * dt));
         
         // Slightly drain local nutrients from prey and add near attacker
@@ -1195,12 +1195,12 @@ export class Organism {
         // Heterotrophs hunt smaller organisms with timed retargeting
         if (this.type === 'heterotrophic') {
             this.retargetTimer -= dt;
-
-            // Retarget if timer elapsed, no target, or target dead
-            if (this.retargetTimer <= 0 || !this.huntingTarget || this.huntingTarget.isDead) {
-                this.selectHuntingTarget();
+            if (this.energy >= 700) this.huntingTarget = null;
+            const canHunt = this.energy < 700;
+            const shouldStartHunt = this.energy < 300;
+            if (canHunt && (this.retargetTimer <= 0 || !this.huntingTarget || this.huntingTarget.isDead)) {
+                if (shouldStartHunt) this.selectHuntingTarget();
             }
-
             if (this.huntingTarget && !this.huntingTarget.isDead) {
                 targetX = this.huntingTarget.x - this.x;
                 targetY = this.huntingTarget.y - this.y;
@@ -1257,7 +1257,7 @@ export class Organism {
         }
         
         // NEW: Pre-kill attack siphon against photosynthetic prey when in striking range
-        if (this.type === 'heterotrophic' && this.huntingTarget && !this.huntingTarget.isDead) {
+        if (this.type === 'heterotrophic' && this.huntingTarget && !this.huntingTarget.isDead && this.energy < 700) {
             const dist = Math.hypot(this.huntingTarget.x - this.x, this.huntingTarget.y - this.y);
             const strikeRange = this.radius + this.huntingTarget.radius * 1.2;
             if (dist < strikeRange && dist > (this.radius + this.huntingTarget.radius) * 0.6) {
