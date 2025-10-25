@@ -93,7 +93,7 @@ export class Organism {
         // Lower metabolic rate for decomposers so they need fewer nutrients
         const baseGenome = {
             metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.35 : 1.1),
-            reproductionThreshold: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 330 : 900), // buffed photosynthetic threshold slightly
+            reproductionThreshold: this.type === 'photosynthetic' ? 320 : (this.type === 'decomposer' ? 270 : 900), // reduced from 330
             maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 80 + Math.random() * 20 : 65 + Math.random() * 15), // buffed photosynthetic speed
             nutrientEfficiency: this.type === 'photosynthetic' ? 1.1 : (this.type === 'decomposer' ? 1.4 : 0.75), // buffed photosynthetic efficiency
             mutationRate: 0.05,
@@ -1020,6 +1020,10 @@ export class Organism {
             const effReproThresh = this.reproductionThreshold * 1.4 / Math.pow(boost, 0.2);
             if (this.energy > 1800) return this.reproduce(); // much higher extreme energy
             if (this.cells.length < 40) return; // need more cells before reproducing
+            if (this.energy > effReproThresh) return this.reproduce();
+        } else if (this.type === 'decomposer') {
+            // NEW: Decomposers reproduce more easily than photosynthetics
+            const effReproThresh = this.reproductionThreshold * 0.9 / Math.pow(boost, 0.5);
             if (this.energy > effReproThresh) return this.reproduce();
         } else {
             const effReproThresh = this.reproductionThreshold / Math.pow(boost, 0.7);
