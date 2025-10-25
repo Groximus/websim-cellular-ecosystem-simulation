@@ -196,6 +196,27 @@ export class Environment {
             this.recordObituary(organism);
             
             this.decomposeOrganism(organism);
+            
+            // NEW: Decomposer death spawns newborn single-cell decomposers (40% per cell)
+            if (organism.type === 'decomposer' && organism.cells && organism.cells.length > 0) {
+                import('./organism.js').then(mod => {
+                    const Organism = mod.Organism;
+                    for (const cell of organism.cells) {
+                        if (Math.random() < 0.4) {
+                            const worldX = organism.x + cell.relX;
+                            const worldY = organism.y + cell.relY;
+                            const newborn = new Organism(worldX, worldY, 'decomposer');
+                            // Start with modest energy; age 0 cell is created by constructor
+                            newborn.energy = 100;
+                            newborn.generation = Math.max(organism.generation + 1, 2);
+                            newborn.updatePhysicalProperties();
+                            this.addOrganism(newborn);
+                        }
+                    }
+                }).catch(() => {
+                    // If dynamic import fails, skip spawning to avoid runtime errors
+                });
+            }
         }
         
         // Log organism death - only for significant organisms
