@@ -736,11 +736,11 @@ export class Organism {
     // NEW: Heterotrophic target selection with priority and cooldown
     selectHuntingTarget() {
         if (!this.environment) return;
-        // Hunting starts below 300 and persists until reaching 1500
+        // Hunting starts below 300 and persists until 3000
         if (this.type === 'heterotrophic') {
-            if (this.energy >= 1500) { this.huntingTarget = null; return; }
+            if (this.energy >= 3000) { this.huntingTarget = null; return; }
             if (this.energy >= 300) {
-                // Keep current target (do not retarget or stop) until 1500 is reached
+                // Keep current target (do not retarget or stop) until 3000 is reached
                 if (this.huntingTarget && !this.huntingTarget.isDead) return;
                 return;
             }
@@ -1081,7 +1081,7 @@ export class Organism {
             // NEW: Require at least one young cell (<20s) for reproduction
             const hasYoungCell = this.cells.some(c => c.age < 20);
             if (!hasYoungCell) return;
-            if (this.energy > 1800) return this.reproduce(); // much higher extreme energy
+            if (this.energy > this.reproductionCost * 1.5) return this.reproduce(); // much higher extreme energy
             if (this.cells.length < 40) return; // need more cells before reproducing
             if (this.energy > effReproThresh) return this.reproduce();
         } else if (this.type === 'decomposer') {
@@ -1283,8 +1283,8 @@ export class Organism {
     intelligentMovement(dt) {
         if (!this.environment) return;
         
-        // Stop hunting when energy >= 1500
-        if (this.type === 'heterotrophic' && this.energy >= 1500) { this.huntingTarget = null; }
+        // Stop hunting when energy >= 3000
+        if (this.type === 'heterotrophic' && this.energy >= 3000) { this.huntingTarget = null; }
         
         const chemotaxisStrength = 50;
         // High energy boosts heterotroph combat while moving
