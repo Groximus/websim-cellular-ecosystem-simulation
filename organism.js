@@ -527,6 +527,23 @@ export class Organism {
         
         // All cells perform cellular respiration
         this.cellularRespiration(dt, tempFactor);
+
+        // NEW: Excess energy handling — consume more above 1000 and grant small health benefits
+        if (this.energy > 1000) {
+            const excess = this.energy - 1000;
+            // Consume energy faster the higher the excess
+            const extraCost = excess * 0.03 * dt; // proportional drain
+            this.energy -= extraCost;
+            // Small organism-wide benefits distributed to cells
+            const ecmBoost = excess * 0.0005 * dt;
+            const misfoldReduce = excess * 0.0004 * dt;
+            const stressReduce = excess * 0.0006 * dt;
+            for (const cell of this.cells) {
+                cell.ecmAround = Math.min(50, cell.ecmAround + ecmBoost);
+                cell.misfoldedProteins = Math.max(0, cell.misfoldedProteins - misfoldReduce);
+                cell.stressLevel = Math.max(0, cell.stressLevel - stressReduce);
+            }
+        }
     }
     
     photosynthesize(dt, tempFactor = 1) {
@@ -1038,14 +1055,12 @@ export class Organism {
     
     checkReproduction() {
         const boost = this.getEnergyDivisionBoost();
-        // Require at least one young cell (<10s) for heterotrophic and photosynthetic reproduction
-        if ((this.type === 'heterotrophic' || this.type === 'photosynthetic')) {
-            const hasYoungCell = this.cells.some(c => (c.age || 0) < 10);
-            if (!hasYoungCell) return;
-        }
         // Allow heterotrophs to reproduce at very high energy even if many cells are apoptotic or count is low
         if (this.type === 'heterotrophic') {
             const effReproThresh = this.reproductionThreshold * 1.4 / Math.pow(boost, 0.2);
+            // NEW: Require at least one young cell (<20s) for reproduction
+            const hasYoungCell = this.cells.some(c => c.age < 20);
+            if (!hasYoungCell) return;
             if (this.energy > 1800) return this.reproduce(); // much higher extreme energy
             if (this.cells.length < 40) return; // need more cells before reproducing
             if (this.energy > effReproThresh) return this.reproduce();
@@ -1054,6 +1069,9 @@ export class Organism {
             if (this.timeSinceLastReproduction >= this.reproductionCooldown && this.energy > effReproThresh) return this.reproduce();
         } else {
             const effReproThresh = this.reproductionThreshold / Math.pow(boost, 0.7);
+            // NEW: Require at least one young cell (<20s) for reproduction
+            const hasYoungCell = this.cells.some(c => c.age < 20);
+            if (!hasYoungCell) return;
             if (this.energy > effReproThresh) this.reproduce();
         }
     }
@@ -1075,64 +1093,62 @@ export class Organism {
         const boost = this.getEnergyDivisionBoost();
         offspring.energy = this.reproductionCost * 0.8 * Math.pow(boost, 0.8);
         
-        // Seed offspring using parent's youngest cell for heterotrophic/photosynthetic
-        if ((this.type === 'heterotrophic' || this.type === 'photosynthetic') && this.cells.length > 0 && offspring.cells.length > 0) {
-            // Find youngest cell
-            let youngest = this.cells[0];
-            for (const c of this.cells) {
-                if ((c.age || 0) < (youngest.age || 0)) youngest = c;
-            }
+        // NEW: Seed offspring initial cell using parent's youngest cell
+        const youngest = this.cells.reduce((best, c) => (best == null || c.age < best.age) ? c : best, null);
+        if ((this.type === 'heterotrophic' || this.type === 'photosynthetic') && youngest && offspring.cells && offspring.cells[0]) {
             const oc = offspring.cells[0];
-            // Copy key physiological state from youngest cell, reset fragile flags/ages
-            oc.age = 0;
-            oc.isDead = false;
-            oc.isApoptotic = false;
-            oc.apoptosisType = null;
+            // Preserve positioning at offspring center
+            oc.relX = 0;
+            oc.relY = 0;
+            // Copy core physical and health properties
             oc.radius = youngest.radius;
             oc.mass = youngest.mass;
+            oc.membraneIntegrity = youngest.membraneIntegrity;
+            oc.membranePotential = youngest.membranePotential;
+            oc.intracellularNa = youngest.intracellularNa;
+            oc.intracellularK = youngest.intracellularK;
+            oc.intracellularCl = youngest.intracellularCl;
+            // Metabolic and internal state
             oc.atp = youngest.atp;
             oc.glucose = youngest.glucose;
             oc.oxygen = youngest.oxygen;
-            oc.membraneIntegrity = Math.min(1, youngest.membraneIntegrity);
-            oc.membranePotential = youngest.membranePotential;
-            oc.telomereLength = youngest.telomereLength;
-            oc.divisionCount = youngest.divisionCount;
-            oc.hayflickLimit = youngest.hayflickLimit;
-            oc.mutationAccumulation = youngest.mutationAccumulation;
-            oc.dnaRepairCapacity = youngest.dnaRepairCapacity;
+            oc.metabolicMode = youngest.metabolicMode;
+            oc.metabolicEfficiency = youngest.metabolicEfficiency;
+            oc.warburgEffect = youngest.warburgEffect;
+            // Stress/damage and QC
+            oc.rosLevel = youngest.rosLevel;
+            oc.antioxidants = youngest.antioxidants;
+            oc.oxidativeDamage = youngest.oxidativeDamage;
+            oc.misfoldedProteins = youngest.misfoldedProteins;
             oc.proteasomeActivity = youngest.proteasomeActivity;
             oc.chaperoneProteins = youngest.chaperoneProteins;
-            oc.antioxidants = youngest.antioxidants;
-            oc.stressResistance = youngest.stressResistance;
+            oc.stressLevel = youngest.stressLevel;
+            oc.heatShockProteins = youngest.heatShockProteins;
+            // Age and division history
+            oc.age = youngest.age; // use the younger cell's age
+            oc.telomereLength = youngest.telomereLength;
+            oc.hayflickLimit = youngest.hayflickLimit;
+            oc.divisionCount = youngest.divisionCount;
+            oc.dnaDamage = youngest.dnaDamage;
+            oc.dnaRepairCapacity = youngest.dnaRepairCapacity;
+            oc.mutationAccumulation = youngest.mutationAccumulation;
+            // Adhesion/ECM and role
             oc.adhesionStrength = youngest.adhesionStrength;
-            oc.ecmAround = Math.max(0, youngest.ecmAround * 0.5);
+            oc.ecmAround = youngest.ecmAround;
+            oc.ecmProduction = youngest.ecmProduction;
+            oc.integrinBinding = youngest.integrinBinding;
             oc.cellRole = youngest.cellRole;
             oc.differentiationLevel = youngest.differentiationLevel;
-            // Reduce inherited damages
-            oc.dnaDamage = Math.max(0, youngest.dnaDamage * 0.3);
-            oc.misfoldedProteins = Math.max(0, youngest.misfoldedProteins * 0.25);
-            oc.oxidativeDamage = Math.max(0, youngest.oxidativeDamage * 0.3);
-            oc.damagedOrganelles = Math.max(0, youngest.damagedOrganelles * 0.3);
-            oc.stressLevel = Math.max(0, youngest.stressLevel * 0.3);
-            oc.rosLevel = Math.max(0, youngest.rosLevel * 0.3);
+            // Cycle state reset for a clean start
             oc.cyclePhase = 'G1';
             oc.cycleProgress = 0;
             oc.cyclinsLevel = 0;
             oc.readyForDivision = false;
             oc.dnaContent = 1;
-            oc.hunger = Math.max(0, youngest.hunger * 0.5);
+            // Ensure not apoptotic/dead
+            oc.isApoptotic = false;
+            oc.isDead = false;
         }
-        
-        // remove multicellular split: offspring always starts with a single age-0 cell
-        // if (this.cells.length > 1) {
-        //     const splitPoint = Math.floor(this.cells.length / 2);
-        //     offspring.cells = this.cells.splice(splitPoint);
-        //     for (const cell of offspring.cells) {
-        //         cell.relX += (offspring.x - this.x);
-        //         cell.relY += (offspring.y - this.y);
-        //     }
-        //     this.updatePhysicalProperties();
-        // }
         
         offspring.updatePhysicalProperties();
         
