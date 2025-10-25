@@ -195,28 +195,22 @@ export class Environment {
             // NEW: Record obituary before decomposition
             this.recordObituary(organism);
             
-            this.decomposeOrganism(organism);
-            
-            // NEW: Decomposer death spawns newborn single-cell decomposers (40% per cell)
-            if (organism.type === 'decomposer' && organism.cells && organism.cells.length > 0) {
-                import('./organism.js').then(mod => {
-                    const Organism = mod.Organism;
-                    for (const cell of organism.cells) {
-                        if (Math.random() < 0.4) {
-                            const worldX = organism.x + cell.relX;
-                            const worldY = organism.y + cell.relY;
-                            const newborn = new Organism(worldX, worldY, 'decomposer');
-                            // Start with modest energy; age 0 cell is created by constructor
-                            newborn.energy = 100;
-                            newborn.generation = Math.max(organism.generation + 1, 2);
-                            newborn.updatePhysicalProperties();
-                            this.addOrganism(newborn);
-                        }
+            // NEW: On decomposer death, 25% per cell spawns a new age-0 decomposer
+            if (organism.type === 'decomposer') {
+                import('./organism.js').then(m => {
+                    const O = m.Organism;
+                    for (const c of organism.cells) if (Math.random() < 0.25) {
+                        const cx = organism.x + c.relX, cy = organism.y + c.relY;
+                        const child = new O(cx, cy, 'decomposer');
+                        if (child.cells && child.cells[0]) child.cells[0].age = 0; // ensure age-0 cell
+                        child.energy = 80;
+                        this.addOrganism(child);
                     }
-                }).catch(() => {
-                    // If dynamic import fails, skip spawning to avoid runtime errors
+                    this.logEvent('birth', 'Decomposer spore burst on death');
                 });
             }
+            
+            this.decomposeOrganism(organism);
         }
         
         // Log organism death - only for significant organisms
