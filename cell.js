@@ -780,10 +780,11 @@ export class Cell {
         
         // Oxygen diffusion (reduced permeability)
         const extO2 = environment.getFieldValue(environment.oxygen, x, y);
-        const o2Flux = permeability * area * (extO2 - this.oxygen) * dt * 1.6; // increased from 0.8
-        // Bring in oxygen but deposit much less net environmental oxygen use (3x reduction)
+        // Reduce oxygen flux into cells by ~3x to make oxygen consumption much lower
+        const o2Flux = permeability * area * (extO2 - this.oxygen) * dt * 0.533; // ~1.6 / 3
+        // Cells take up oxygen but draw far less from the environment
         this.oxygen += o2Flux;
-        environment.modifyFieldValue(environment.oxygen, x, y, -o2Flux * 0.1); // lowered from 0.3 to 0.1
+        environment.modifyFieldValue(environment.oxygen, x, y, -o2Flux * 0.03); // much smaller environmental drain
         
         // Glucose transport (via GLUT transporters)
         const extGlucose = environment.getFieldValue(environment.nutrients, x, y);
@@ -818,8 +819,9 @@ export class Cell {
         this.selectMetabolicPathway(dt);
         
         // NEW: Low oxygen penalty - affects cell health and efficiency
+        // Relax oxygen requirements so cells are healthier at lower O2:
         const oxygenLevel = Math.max(0, Math.min(1, this.oxygen));
-        const oxygenDeficiency = Math.max(0, 1 - oxygenLevel * 2); // 0-1 scale
+        const oxygenDeficiency = Math.max(0, 1 - oxygenLevel * 1.2); // reduced multiplier => less deficiency at same O2
         
         // Type-specific oxygen sensitivity
         let oxygenPenalty = 1.0;
@@ -902,7 +904,8 @@ export class Cell {
         // Switch based on oxygen availability and cellular state
         const oxygenLevel = this.oxygen;
         
-        if (oxygenLevel < 0.05) {
+        // Be less likely to force glycolysis - lower hypoxia threshold
+        if (oxygenLevel < 0.02) {
             // Hypoxic - forced glycolysis
             this.metabolicMode = 'glycolytic';
         } else if (oxygenLevel > 0.2) {
