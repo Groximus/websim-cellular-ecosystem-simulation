@@ -115,14 +115,26 @@ export class Renderer {
         for (const particle of this.particles) {
             const alpha = particle.life;
             
+            // Guard: skip particles with invalid coordinates/sizes or invalid zoom
+            if (!Number.isFinite(particle.x) || !Number.isFinite(particle.y) ||
+                !Number.isFinite(particle.size) || !Number.isFinite(this.zoomLevel) ||
+                this.zoomLevel <= 0) {
+                continue;
+            }
+            
+            const drawRadius = particle.size / this.zoomLevel;
+            if (!Number.isFinite(drawRadius) || drawRadius <= 0) {
+                continue;
+            }
+            
             if (particle.type === 'division') {
                 // Cell division sparkle
                 ctx.globalAlpha = alpha * 0.8;
                 ctx.beginPath();
-                ctx.arc(particle.x, particle.y, particle.size / this.zoomLevel, 0, Math.PI * 2);
+                ctx.arc(particle.x, particle.y, drawRadius, 0, Math.PI * 2);
                 const gradient = ctx.createRadialGradient(
                     particle.x, particle.y, 0,
-                    particle.x, particle.y, particle.size / this.zoomLevel
+                    particle.x, particle.y, drawRadius
                 );
                 gradient.addColorStop(0, 'rgba(255, 255, 200, 1)');
                 gradient.addColorStop(1, 'rgba(150, 255, 150, 0)');
@@ -133,7 +145,7 @@ export class Renderer {
                 // Energy transfer particle
                 ctx.globalAlpha = alpha * 0.6;
                 ctx.beginPath();
-                ctx.arc(particle.x, particle.y, particle.size / this.zoomLevel, 0, Math.PI * 2);
+                ctx.arc(particle.x, particle.y, drawRadius, 0, Math.PI * 2);
                 ctx.fillStyle = particle.color;
                 ctx.fill();
                 ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
@@ -144,7 +156,7 @@ export class Renderer {
                 // Stress indicator
                 ctx.globalAlpha = alpha * 0.5;
                 ctx.beginPath();
-                ctx.arc(particle.x, particle.y, particle.size / this.zoomLevel, 0, Math.PI * 2);
+                ctx.arc(particle.x, particle.y, drawRadius, 0, Math.PI * 2);
                 ctx.fillStyle = 'rgba(255, 150, 0, 0.8)';
                 ctx.fill();
                 
@@ -152,20 +164,21 @@ export class Renderer {
                 // Cell death fragments
                 ctx.globalAlpha = alpha * 0.7;
                 ctx.fillStyle = 'rgba(150, 50, 50, 0.8)';
+                const s = drawRadius;
                 ctx.fillRect(
-                    particle.x - particle.size / (2 * this.zoomLevel),
-                    particle.y - particle.size / (2 * this.zoomLevel),
-                    particle.size / this.zoomLevel,
-                    particle.size / this.zoomLevel
+                    particle.x - s / 2,
+                    particle.y - s / 2,
+                    s,
+                    s
                 );
             } else if (particle.type === 'photosynthesis') {
                 // Photosynthesis glow
                 ctx.globalAlpha = alpha * 0.5;
                 ctx.beginPath();
-                ctx.arc(particle.x, particle.y, particle.size / this.zoomLevel, 0, Math.PI * 2);
+                ctx.arc(particle.x, particle.y, drawRadius, 0, Math.PI * 2);
                 const gradient = ctx.createRadialGradient(
                     particle.x, particle.y, 0,
-                    particle.x, particle.y, particle.size / this.zoomLevel
+                    particle.x, particle.y, drawRadius
                 );
                 gradient.addColorStop(0, 'rgba(150, 255, 100, 1)');
                 gradient.addColorStop(1, 'rgba(50, 200, 50, 0)');
@@ -176,7 +189,7 @@ export class Renderer {
                 // Nutrient consumption
                 ctx.globalAlpha = alpha * 0.4;
                 ctx.beginPath();
-                ctx.arc(particle.x, particle.y, particle.size / this.zoomLevel, 0, Math.PI * 2);
+                ctx.arc(particle.x, particle.y, drawRadius, 0, Math.PI * 2);
                 ctx.fillStyle = 'rgba(100, 200, 255, 0.8)';
                 ctx.fill();
                 
@@ -184,10 +197,10 @@ export class Renderer {
                 // Death explosion
                 ctx.globalAlpha = alpha * 0.6;
                 ctx.beginPath();
-                ctx.arc(particle.x, particle.y, particle.size / this.zoomLevel, 0, Math.PI * 2);
+                ctx.arc(particle.x, particle.y, drawRadius, 0, Math.PI * 2);
                 const gradient = ctx.createRadialGradient(
                     particle.x, particle.y, 0,
-                    particle.x, particle.y, particle.size / this.zoomLevel
+                    particle.x, particle.y, drawRadius
                 );
                 gradient.addColorStop(0, 'rgba(255, 100, 100, 1)');
                 gradient.addColorStop(1, 'rgba(100, 50, 50, 0)');
