@@ -669,7 +669,8 @@ export class Environment {
         // Reduce nutrient diffusion so they stay more in place
         this.diffuseField(this.nutrients, diffusionRate * 0.15);
         // NEW: Significantly reduce oxygen diffusion
-        this.diffuseField(this.oxygen, diffusionRate * 0.3); // reduced from 2.0
+        // Make oxygen osmosis a bit faster so gradients equilibrate more readily
+        this.diffuseField(this.oxygen, diffusionRate * 0.6);
         this.diffuseField(this.co2, diffusionRate * 1.8);
         this.osmoticDiffuseField(this.waste, diffusionRate * 1.8, 1.0);
         this.diffuseField(this.pH, diffusionRate * 0.2);

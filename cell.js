@@ -781,10 +781,10 @@ export class Cell {
         // Oxygen diffusion (reduced permeability)
         const extO2 = environment.getFieldValue(environment.oxygen, x, y);
         // Reduce oxygen flux into cells by ~3x to make oxygen consumption much lower
-        const o2Flux = permeability * area * (extO2 - this.oxygen) * dt * 0.533; // ~1.6 / 3
+        const o2Flux = permeability * area * (extO2 - this.oxygen) * dt * 0.533 * (this.type === 'decomposer' ? 1/3 : 1.0); // ~1.6 / 3
         // Cells take up oxygen but draw far less from the environment
         this.oxygen += o2Flux;
-        environment.modifyFieldValue(environment.oxygen, x, y, -o2Flux * 0.03); // much smaller environmental drain
+        environment.modifyFieldValue(environment.oxygen, x, y, -o2Flux * 0.03 * (this.type === 'decomposer' ? 1/3 : 1.0)); // environmental drain scaled
         
         // Glucose transport (via GLUT transporters)
         const extGlucose = environment.getFieldValue(environment.nutrients, x, y);
