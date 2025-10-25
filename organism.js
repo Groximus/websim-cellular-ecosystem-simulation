@@ -192,6 +192,14 @@ export class Organism {
         const excess = this.energy - 500;
         return 1 + Math.min(2.0, Math.pow(excess / 400, 0.8) * 1.5);
     }
+
+    // NEW: Energy-based reproduction boost above 600 energy
+    getHighEnergyReproBoost() {
+        if (this.energy <= 600) return 1;
+        const excess = this.energy - 600;
+        // Smoothly increasing boost, capped to avoid runaway
+        return 1 + Math.min(2.5, Math.sqrt(excess) * 0.05);
+    }
     
     // NEW: Effective max speed with high-energy boost for heterotrophs
     getEffectiveMaxSpeed() {
@@ -1063,9 +1071,10 @@ export class Organism {
     
     checkReproduction() {
         const boost = this.getEnergyDivisionBoost();
+        const energyReproBoost = this.getHighEnergyReproBoost();
         // Allow heterotrophs to reproduce at very high energy even if many cells are apoptotic or count is low
         if (this.type === 'heterotrophic') {
-            const effReproThresh = this.reproductionThreshold * 1.4 / Math.pow(boost, 0.2);
+            const effReproThresh = (this.reproductionThreshold * 1.4 / Math.pow(boost, 0.2)) / energyReproBoost;
             // NEW: Require at least one young cell (<20s) for reproduction
             const hasYoungCell = this.cells.some(c => c.age < 20);
             if (!hasYoungCell) return;
@@ -1073,10 +1082,11 @@ export class Organism {
             if (this.cells.length < 40) return; // need more cells before reproducing
             if (this.energy > effReproThresh) return this.reproduce();
         } else if (this.type === 'decomposer') {
-            const effReproThresh = this.reproductionThreshold * 2.0 / Math.pow(boost, 0.5);
-            if (this.timeSinceLastReproduction >= this.reproductionCooldown && this.energy > effReproThresh) return this.reproduce();
+            const effReproThresh = (this.reproductionThreshold * 2.0 / Math.pow(boost, 0.5)) / energyReproBoost;
+            const effCooldown = this.reproductionCooldown / energyReproBoost;
+            if (this.timeSinceLastReproduction >= effCooldown && this.energy > effReproThresh) return this.reproduce();
         } else {
-            const effReproThresh = this.reproductionThreshold / Math.pow(boost, 0.7);
+            const effReproThresh = (this.reproductionThreshold / Math.pow(boost, 0.7)) / energyReproBoost;
             // NEW: Require at least one young cell (<20s) for reproduction
             const hasYoungCell = this.cells.some(c => c.age < 20);
             if (!hasYoungCell) return;
