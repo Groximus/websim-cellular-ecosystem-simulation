@@ -17,7 +17,6 @@ export class Renderer {
         
         // IMPROVEMENT: Visualization modes
         this.visualizationMode = 'normal';
-        this.effectsEnabled = true; // NEW: toggle for background/effects
         
         // IMPROVEMENT: Minimap
         this.minimapSize = 150;
@@ -251,35 +250,49 @@ export class Renderer {
         } else if (this.visualizationMode === 'energy') {
             this.renderEnergyVisualization();
         } else if (this.visualizationMode === 'toxins') {
-            this.renderFieldVisualization(this.environment.toxins, 'red'); // NEW
+            this.renderFieldVisualization(this.environment.toxins, 'red');
         }
         
         // Render organisms (with culling)
-        for (const organism of this.environment.organisms) {
-            // Performance: Only render organisms in view
-            if (this.isInView(organism, viewBounds)) {
-                this.renderOrganism(organism);
+        if (this.visualizationMode !== 'toxins' && this.visualizationMode !== 'minimal') {
+            for (const organism of this.environment.organisms) {
+                if (this.isInView(organism, viewBounds)) {
+                    this.renderOrganism(organism);
+                }
+            }
+        } else if (this.visualizationMode === 'minimal') {
+            for (const organism of this.environment.organisms) {
+                if (this.isInView(organism, viewBounds)) {
+                    this.renderOrganismMinimal(organism);
+                }
             }
         }
         
         // Render particles
-        if (this.effectsEnabled) this.renderParticles(); // NEW: respect minimal mode
+        if (this.visualizationMode !== 'toxins' && this.visualizationMode !== 'minimal') {
+            this.renderParticles();
+        }
         
         // Render selection
-        if (this.environment.selectedOrganism) {
+        if (this.environment.selectedOrganism && this.visualizationMode !== 'minimal' && this.visualizationMode !== 'toxins') {
             this.renderSelection(this.environment.selectedOrganism);
         }
         
         ctx.restore();
         
         // IMPROVEMENT: Render minimap
-        if (this.showMinimap && this.effectsEnabled) {
+        if (this.showMinimap && this.visualizationMode !== 'minimal' && this.visualizationMode !== 'toxins') {
             this.renderMinimap();
         }
         
-        if (this.effectsEnabled) {
+        // Render mode indicator
+        if (this.visualizationMode !== 'minimal') {
             this.renderModeIndicator();
-            if (this.zoomLevel > 1.5) this.renderFPS();
+        }
+        
+        // NEW: Render FPS counter
+        if (this.zoomLevel > 1.5 && this.visualizationMode !== 'minimal') {
+            this.renderFPS();
         }
     }
     
@@ -319,7 +332,7 @@ export class Renderer {
         for (let y = 0; y < field.height; y++) {
             for (let x = 0; x < field.width; x++) {
                 const value = field.data[y * field.width + x];
-                const intensity = Math.min(255, value * 80);
+                const intensity = Math.min(255, value * 80); // increased multiplier for stronger visibility
                 
                 if (color === 'green') {
                     ctx.fillStyle = `rgb(0, ${intensity}, 0)`;
@@ -658,7 +671,6 @@ export class Renderer {
     
     setVisualizationMode(mode) {
         this.visualizationMode = mode;
-        this.effectsEnabled = mode !== 'minimal'; // NEW: minimal disables effects/overlays
     }
     
     toggleMinimap() {
@@ -1179,6 +1191,25 @@ export class Renderer {
             ctx.arc(x, y, selCell.radius * 1.3, 0, Math.PI * 2);
             ctx.strokeStyle = 'rgba(255, 255, 120, 0.9)';
             ctx.lineWidth = 3 / this.zoomLevel;
+            ctx.stroke();
+        }
+    }
+    
+    // NEW: Minimal organism rendering (no effects/background)
+    renderOrganismMinimal(organism) {
+        const ctx = this.ctx;
+        for (const cell of organism.cells) {
+            const x = organism.x + cell.relX, y = organism.y + cell.relY;
+            // base color per organism type
+            let color = organism.type === 'photosynthetic' ? 'rgba(80,200,120,1)'
+                   : organism.type === 'decomposer' ? 'rgba(160,130,70,1)'
+                   : 'rgba(200,90,90,1)';
+            ctx.beginPath();
+            ctx.arc(x, y, cell.radius, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.fill();
+            ctx.lineWidth = 1 / this.zoomLevel;
+            ctx.strokeStyle = 'rgba(255,255,255,0.4)';
             ctx.stroke();
         }
     }

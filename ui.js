@@ -80,9 +80,9 @@ export class UI {
             if (e.key === '2') this.simulation.renderer.setVisualizationMode('nutrients');
             if (e.key === '3') this.simulation.renderer.setVisualizationMode('oxygen');
             if (e.key === '4') this.simulation.renderer.setVisualizationMode('energy');
-            if (e.key === '5') this.simulation.renderer.setVisualizationMode('toxins'); // NEW: toxic waste mode
-            if (e.key === '0') this.simulation.renderer.setVisualizationMode('minimal'); // NEW: minimal mode
             if (e.key === 'm') this.simulation.renderer.toggleMinimap();
+            if (e.key === '5') this.simulation.renderer.setVisualizationMode('toxins'); // NEW
+            if (e.key === '0') this.simulation.renderer.setVisualizationMode('minimal'); // NEW
         });
         
         // Event Log Toggle
