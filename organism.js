@@ -698,10 +698,6 @@ export class Organism {
     // NEW: Heterotrophic target selection with priority and cooldown
     selectHuntingTarget() {
         if (!this.environment) return;
-        // Stop hunting when well-fed
-        if (this.energy >= 700) { this.previousTargetId = this.huntingTarget ? this.huntingTarget.name : this.previousTargetId; this.huntingTarget = null; return; }
-        // Only start hunting when energy is below 300 (keep existing target if any)
-        if (this.energy >= 300 && !this.huntingTarget) return;
 
         // Remember the previous target to avoid repeating immediately
         const prevId = this.huntingTarget ? this.huntingTarget.name : this.previousTargetId;
@@ -746,7 +742,7 @@ export class Organism {
         if (!prey || prey.isDead) return;
         const damagePerCell = 0.03 * this.combatStrength; // reduced damage
         const stressPerCell = 1.4 * this.combatStrength;  // reduced stress
-        const siphonEnergy = 6 * this.combatStrength; // further reduced base gain
+        const siphonEnergy = 9 * this.combatStrength;     // slower siphon
         
         // Damage a subset of prey cells (up to 6 random)
         const targetCount = Math.min(6, prey.cells.length);
@@ -760,8 +756,8 @@ export class Organism {
         
         // Gain nutrients and bolster useful stats; decomposers less bonus than photosynthetic
         const typeBonus = prey.type === 'photosynthetic' ? 1.6 : (prey.type === 'decomposer' ? 1.2 : 1.0);
-        this.energy += siphonEnergy * typeBonus * 0.7 * dt; // reduced energy gain when hunting
-        this.energyReserves = Math.min(this.maxEnergyReserves, this.energyReserves + (siphonEnergy * 0.6 * dt)); // slightly less reserves from hunting
+        this.energy += siphonEnergy * typeBonus * 1.2 * dt;
+        this.energyReserves = Math.min(this.maxEnergyReserves, this.energyReserves + (siphonEnergy * 0.9 * dt));
         
         // Slightly drain local nutrients from prey and add near attacker
         if (this.environment) {
@@ -785,9 +781,6 @@ export class Organism {
         if (this.environment) {
             this.environment.modifyFieldValue(this.environment.waste, prey.x, prey.y, 0.08 * dt);
         }
-        
-        // Stop hunting immediately if we've surpassed the satiation threshold
-        if (this.energy >= 700) this.huntingTarget = null;
     }
     
     cellularRespiration(dt, tempFactor = 1) {
@@ -1201,13 +1194,11 @@ export class Organism {
         
         // Heterotrophs hunt smaller organisms with timed retargeting
         if (this.type === 'heterotrophic') {
-            // Hard stop hunting when energy is high
-            if (this.energy >= 700) this.huntingTarget = null;
             this.retargetTimer -= dt;
 
             // Retarget if timer elapsed, no target, or target dead
             if (this.retargetTimer <= 0 || !this.huntingTarget || this.huntingTarget.isDead) {
-                this.selectHuntingTarget(); // energy gating handled inside
+                this.selectHuntingTarget();
             }
 
             if (this.huntingTarget && !this.huntingTarget.isDead) {
