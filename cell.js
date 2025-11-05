@@ -754,7 +754,7 @@ export class Cell {
             // Calculate membrane potential using simplified Nernst equation
             const gradientQuality = (140 - this.intracellularNa) / 140;
             this.membranePotential = -64 * gradientQuality;
-            // Strong depolarization from damage/misfolding/stress/oxidative damage
+            // Strong depolarization from damage/misfold/DNA damage/oxidative damage
             const depolScale = this.type === 'heterotrophic' ? 0.7 : 1.0;
             const depolFromDamage = (((this.misfoldedProteins * 0.03 * this.damageSensitivity)
                                     + (this.dnaDamage * 0.5 * this.damageSensitivity)
@@ -799,6 +799,19 @@ export class Cell {
         const glucoseFlux = permeability * area * (extGlucose - this.glucose) * dt * 0.5;
         this.glucose += glucoseFlux;
         environment.modifyFieldValue(environment.nutrients, x, y, -glucoseFlux * 0.5);
+        
+        // NEW: Movement-proportional bonus uptake when moving over nutrients
+        if (glucoseFlux > 0 && extGlucose > 0.05 && this.organism) {
+            const speed = Math.hypot(this.organism.vx || 0, this.organism.vy || 0);
+            const maxSpeed = Math.max(1, this.organism.getEffectiveMaxSpeed ? this.organism.getEffectiveMaxSpeed() : 50);
+            const moveFactor = Math.min(1, speed / maxSpeed);
+            // Bonus uptake scaled by movement and local nutrient availability
+            const bonusUptake = glucoseFlux * 0.3 * moveFactor;
+            if (bonusUptake > 0) {
+                this.glucose += bonusUptake;
+                environment.modifyFieldValue(environment.nutrients, x, y, -bonusUptake);
+            }
+        }
         
         // Update hunger based on absorption and energy state
         const intake = Math.max(0, glucoseFlux);
