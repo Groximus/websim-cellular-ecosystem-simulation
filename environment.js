@@ -48,6 +48,10 @@ export class Environment {
         
         // NEW: Obituary tracking
         this.obituaries = [];
+        
+        // NEW: Player control state
+        this.controlledOrganism = null;
+        this.playerInput = { up: false, down: false, left: false, right: false };
     }
     
     initializeGrid() {
@@ -833,6 +837,8 @@ export class Environment {
         if (closestCell) {
             this.selectedOrganism = closestOrg;
             this.selectedCell = closestCell;
+            // NEW: Gain control of selected organism
+            this.controlledOrganism = closestOrg;
             return;
         }
         
@@ -874,6 +880,8 @@ export class Environment {
         }
         
         this.selectedOrganism = closest;
+        // NEW: Set or clear controlled organism based on selection
+        this.controlledOrganism = closest || null;
     }
     
     getStats() {

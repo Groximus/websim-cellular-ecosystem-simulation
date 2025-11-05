@@ -216,7 +216,7 @@ export class Organism {
         
         // this.age += dt; // remove direct age accumulation, age is derived from cells now
         this.timeSinceLastDivision += dt;
-        this.huntingCooldown = Math.max(0, this.huntingCooldown - dt);
+        this.huntingCooldown = Math.max(0, this.duntingCooldown - dt);
         this.timeSinceLastReproduction += dt;
         
         // Update all cells (pass organism reference for cell-cell interactions)
@@ -1286,6 +1286,39 @@ export class Organism {
         // Stop hunting when energy >= 3000
         if (this.type === 'heterotrophic' && this.energy >= 3000) { this.huntingTarget = null; }
         
+        // NEW: Player control overrides autonomous movement
+        if (this.environment.controlledOrganism === this) {
+            // Disable autonomous hunting while under player control
+            this.huntingTarget = null;
+            const chemotaxisStrength = 50; // same acceleration scale as normal
+            const input = this.environment.playerInput || { up:false,down:false,left:false,right:false };
+            const ax = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+            const ay = (input.down ? 1 : 0) - (input.up ? 1 : 0);
+            // Apply acceleration if any directional input
+            const mag = Math.hypot(ax, ay);
+            if (mag > 0) {
+                this.vx += (ax / mag) * chemotaxisStrength * dt;
+                this.vy += (ay / mag) * chemotaxisStrength * dt;
+            }
+            // No random/autonomous forces while controlled; just drag, clamp, move, cost
+            const drag = 0.95;
+            this.vx *= drag;
+            this.vy *= drag;
+            const sizeFactor = 1 + (5 / Math.max(1, this.radius));
+            const maxSpeed = this.getEffectiveMaxSpeed() * Math.min(3, sizeFactor);
+            const speed = Math.hypot(this.vx, this.vy);
+            if (speed > maxSpeed) {
+                this.vx = (this.vx / speed) * maxSpeed;
+                this.vy = (this.vy / speed) * maxSpeed;
+            }
+            this.x += this.vx * dt;
+            this.y += this.vy * dt;
+            this.handleBorderCollision();
+            const movementCost = Math.hypot(this.vx, this.vy) * 0.001 * dt * this.mass;
+            this.energy -= movementCost;
+            return; // skip autonomous behavior when controlled
+        }
+        
         const chemotaxisStrength = 50;
         // High energy boosts heterotroph combat while moving
         if (this.type === 'heterotrophic') {
@@ -1578,8 +1611,6 @@ export class Organism {
         const avgOxygenPercent = Math.min(100, avgOxygenLevel * 100);
         
         const avgHunger = this.getAverageHunger();
-        // NEW: Calculate average glucose (organism nutrition proxy)
-        const avgGlucose = this.cells.reduce((sum, c) => sum + (c.glucose || 0), 0) / Math.max(1, this.cells.length);
         
         return {
             type: this.type,
@@ -1598,8 +1629,7 @@ export class Organism {
             avgTelomere: avgTelomere.toFixed(1),
             dnaDamage: avgDNADamage.toFixed(1),
             senescent: senescentCells,
-            avgOxygen: avgOxygenPercent.toFixed(1), // NEW
-            avgGlucose: avgGlucose.toFixed(2) // NEW: organism nutrition
+            avgOxygen: avgOxygenPercent.toFixed(1) // NEW
         };
     }
 }

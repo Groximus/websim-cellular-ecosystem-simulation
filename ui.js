@@ -85,6 +85,22 @@ export class UI {
             if (e.key === '0') this.simulation.renderer.setVisualizationMode('minimal'); // NEW
         });
         
+        // NEW: WASD player movement input
+        const setInput = (e, isDown) => {
+            const k = e.key.toLowerCase();
+            const input = this.simulation.environment.playerInput;
+            if (k === 'w') input.up = isDown;
+            else if (k === 's') input.down = isDown;
+            else if (k === 'a') input.left = isDown;
+            else if (k === 'd') input.right = isDown;
+        };
+        document.addEventListener('keydown', (e) => {
+            setInput(e, true);
+        });
+        document.addEventListener('keyup', (e) => {
+            setInput(e, false);
+        });
+        
         // Event Log Toggle
         const eventLogHeader = document.getElementById('eventLogHeader');
         const eventLogToggle = document.getElementById('eventLogToggle');
@@ -209,7 +225,6 @@ export class UI {
                     O₂: ${cellOxygenPercent.toFixed(1)}% | ROS: ${cell.rosLevel.toFixed(1)} | Damage: ${cell.oxidativeDamage.toFixed(1)}<br>
                     Stress: ${cell.stressLevel.toFixed(1)} | HSPs: ${cell.heatShockProteins.toFixed(0)}<br>
                     Hunger: ${(cell.hunger * 100).toFixed(0)}%<br>
-                    Nutrition: Glucose ${cell.glucose.toFixed(2)} mM<br>
                     Role: ${cell.cellRole} (${(cell.differentiationLevel * 100).toFixed(0)}%)<br>
                     ECM: ${cell.ecmAround.toFixed(1)}<br>
                     Age: ${cell.age.toFixed(1)}s ${cell.age >= 100 ? '<span style="color:#cccccc;">OLD</span>' : ''}<br>
@@ -232,7 +247,6 @@ export class UI {
             <div><strong>Cells:</strong> ${info.cells} ${info.senescent > 0 ? `(${info.senescent} senescent)` : ''}</div>
             <div><strong>Energy:</strong> ${info.energy} ATP</div>
             <div><strong>Reserves:</strong> ${info.reserves}</div>
-            <div><strong>Nutrition:</strong> Avg Glucose ${info.avgGlucose} mM</div>
             <div><strong>Age:</strong> ${info.age}s</div>
             <div><strong>Generation:</strong> ${info.generation}</div>
             <div><strong>Speed:</strong> ${info.speed}μm/s</div>
