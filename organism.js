@@ -1571,13 +1571,15 @@ export class Organism {
         const avgTelomere = this.cells.reduce((sum, c) => sum + c.telomereLength, 0) / this.cells.length;
         const avgDNADamage = this.cells.reduce((sum, c) => sum + c.dnaDamage, 0) / this.cells.length;
         const senescentCells = this.cells.filter(c => c.isSenescent).length;
-        const avgAge = this.cells.reduce((sum, c) => sum + c.age, 0) / Math.max(1, this.cells.length);
+        const avgAge = this.cells.reduce((sum, c) => s + c.age, 0) / Math.max(1, this.cells.length);
         
         // NEW: Calculate average oxygen percentage
         const avgOxygenLevel = this.cells.reduce((sum, c) => sum + c.oxygen, 0) / Math.max(1, this.cells.length);
         const avgOxygenPercent = Math.min(100, avgOxygenLevel * 100);
         
         const avgHunger = this.getAverageHunger();
++        // NEW: Calculate average glucose (organism nutrition proxy)
++        const avgGlucose = this.cells.reduce((sum, c) => sum + (c.glucose || 0), 0) / Math.max(1, this.cells.length);
         
         return {
             type: this.type,
@@ -1596,7 +1598,8 @@ export class Organism {
             avgTelomere: avgTelomere.toFixed(1),
             dnaDamage: avgDNADamage.toFixed(1),
             senescent: senescentCells,
-            avgOxygen: avgOxygenPercent.toFixed(1) // NEW
+            avgOxygen: avgOxygenPercent.toFixed(1), // NEW
+            avgGlucose: avgGlucose.toFixed(2) // NEW: organism nutrition
         };
     }
 }
