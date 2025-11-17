@@ -25,6 +25,10 @@ export class Renderer {
         // NEW: Particle effects system
         this.particles = [];
         
+        // NEW: Visual toggles (lightweight effects)
+        this.gridEnabled = true;
+        this.vignetteEnabled = true;
+        
         // NEW: Performance optimization
         this.lastFrameTime = performance.now();
         this.fps = 60;
@@ -79,7 +83,7 @@ export class Renderer {
             life: 1.0,
             maxLife: data.maxLife || 1.0,
             velocity: data.velocity || { x: 0, y: 0 },
-            color: data.color || 'rgba(255, 255, 255, 0.8)',
+            color: data.color || 'rgba(255, 255, 200, 0.8)',
             size: data.size || 3,
             ...data
         });
@@ -253,6 +257,11 @@ export class Renderer {
             this.renderFieldVisualization(this.environment.toxins, 'red');
         }
         
+        // NEW: Lightweight world grid below organisms
+        if (this.gridEnabled && this.visualizationMode !== 'minimal') {
+            this.renderGrid(viewBounds);
+        }
+        
         // Render organisms (with culling)
         if (this.visualizationMode !== 'minimal') {
             for (const organism of this.environment.organisms) {
@@ -288,6 +297,11 @@ export class Renderer {
         // Render mode indicator
         if (this.visualizationMode !== 'minimal') {
             this.renderModeIndicator();
+        }
+        
+        // NEW: Soft vignette overlay (very cheap)
+        if (this.vignetteEnabled && this.visualizationMode !== 'minimal') {
+            this.renderVignette();
         }
         
         // NEW: Render FPS counter
@@ -753,6 +767,26 @@ export class Renderer {
             return;
         }
         
+        // NEW: Drop shadow (cheap ellipse under organism)
+        if (organism.radius > 0) {
+            const shadowAlpha = 0.15;
+            const shadowOffset = Math.max(4, organism.radius * 0.1);
+            ctx.save();
+            ctx.globalAlpha = shadowAlpha;
+            ctx.fillStyle = 'rgba(0,0,0,1)';
+            ctx.beginPath();
+            // Use ellipse for soft shadow
+            ctx.ellipse(
+                organism.x + shadowOffset * 0.6,
+                organism.y + shadowOffset * 0.6,
+                organism.radius * 0.9,
+                organism.radius * 0.5,
+                0, 0, Math.PI * 2
+            );
+            ctx.fill();
+            ctx.restore();
+        }
+        
         // NEW: Check if organism recently divided (visual feedback)
         if (organism.timeSinceLastDivision < 2 && organism.cells.length > 1) {
             // Glow effect for recent division
@@ -1118,6 +1152,38 @@ export class Renderer {
             }
         }
         
+        // NEW: Velocity trail (single line behind organism; very cheap)
+        if (this.zoomLevel > 0.4) {
+            const speed = Math.hypot(organism.vx, organism.vy);
+            if (speed > 1) {
+                const len = Math.min(organism.radius * 2.5, speed * 0.6);
+                const tailX = organism.x - (organism.vx / (speed || 1)) * len;
+                const tailY = organism.y - (organism.vy / (speed || 1)) * len;
+                ctx.globalAlpha = 0.25;
+                ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+                ctx.lineWidth = 1 / this.zoomLevel;
+                ctx.beginPath();
+                ctx.moveTo(tailX, tailY);
+                ctx.lineTo(organism.x, organism.y);
+                ctx.stroke();
+                ctx.globalAlpha = 1.0;
+            }
+        }
+        
+        // NEW: Energy ring indicator (cheap circular stroke)
+        if (this.zoomLevel > 0.5) {
+            const energy = Math.max(0, Math.min(2000, organism.energy));
+            const t = energy / 2000; // 0..1
+            const r = Math.floor(255 * Math.min(1, t * 2));      // up to yellow/red
+            const g = Math.floor(180 * Math.min(1, t * 1.2));
+            const b = Math.floor(60 * (1 - t));
+            ctx.beginPath();
+            ctx.arc(organism.x, organism.y, organism.radius * 1.05, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(${r},${g},${b},${0.35 + 0.3 * t})`;
+            ctx.lineWidth = (1.5 + 1.5 * t) / this.zoomLevel;
+            ctx.stroke();
+        }
+        
         // Energy indicator with reserves
         if (this.zoomLevel > 0.5) {
             ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
@@ -1212,5 +1278,85 @@ export class Renderer {
             ctx.strokeStyle = 'rgba(255,255,255,0.4)';
             ctx.stroke();
         }
+    }
+
+    // NEW: Lightweight world grid
+    renderGrid(viewBounds) {
+        const ctx = this.ctx;
+        // Choose grid spacing to keep ~80-160px between lines
+        const desiredPx = 120;
+        const worldStepRaw = desiredPx / this.zoomLevel;
+        // Round step to a neat value
+        const pow10 = Math.pow(10, Math.floor(Math.log10(worldStepRaw)));
+        const steps = [1, 2, 5, 10];
+        let worldStep = steps[0] * pow10;
+        for (const s of steps) {
+            const test = s * pow10;
+            if (test >= worldStepRaw) { worldStep = test; break; }
+        }
+        const minX = Math.floor(viewBounds.minX / worldStep) * worldStep;
+        const maxX = Math.ceil(viewBounds.maxX / worldStep) * worldStep;
+        const minY = Math.floor(viewBounds.minY / worldStep) * worldStep;
+        const maxY = Math.ceil(viewBounds.maxY / worldStep) * worldStep;
+        
+        const cols = Math.ceil((maxX - minX) / worldStep);
+        const rows = Math.ceil((maxY - minY) / worldStep);
+        // Safety limit to avoid too many lines
+        if (cols * rows > 400) return;
+        
+        ctx.save();
+        ctx.globalAlpha = 0.15;
+        ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+        ctx.lineWidth = 1 / this.zoomLevel;
+        
+        // Vertical lines
+        for (let x = minX; x <= maxX; x += worldStep) {
+            ctx.beginPath();
+            ctx.moveTo(x, minY);
+            ctx.lineTo(x, maxY);
+            ctx.stroke();
+        }
+        // Horizontal lines
+        for (let y = minY; y <= maxY; y += worldStep) {
+            ctx.beginPath();
+            ctx.moveTo(minX, y);
+            ctx.lineTo(maxX, y);
+            ctx.stroke();
+        }
+        
+        // Emphasize major lines every 5 steps
+        ctx.globalAlpha = 0.25;
+        ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+        const majorStep = worldStep * 5;
+        // Vertical majors
+        for (let x = Math.ceil(minX / majorStep) * majorStep; x <= maxX; x += majorStep) {
+            ctx.beginPath();
+            ctx.moveTo(x, minY);
+            ctx.lineTo(x, maxY);
+            ctx.stroke();
+        }
+        // Horizontal majors
+        for (let y = Math.ceil(minY / majorStep) * majorStep; y <= maxY; y += majorStep) {
+            ctx.beginPath();
+            ctx.moveTo(minX, y);
+            ctx.lineTo(maxX, y);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    // NEW: Soft vignette post overlay
+    renderVignette() {
+        const ctx = this.ctx;
+        const w = this.canvas.width;
+        const h = this.canvas.height;
+        const cx = w / 2;
+        const cy = h / 2;
+        const radius = Math.hypot(w, h) / 1.1;
+        const g = ctx.createRadialGradient(cx, cy, radius * 0.5, cx, cy, radius);
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(1, 'rgba(0,0,0,0.35)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
     }
 }
