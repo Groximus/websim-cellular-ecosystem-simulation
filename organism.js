@@ -104,13 +104,15 @@ export class Organism {
         // Lower metabolic rate for decomposers so they need fewer nutrients
         const baseGenome = {
             metabolicRate: this.type === 'photosynthetic' ? 0.4 : (this.type === 'decomposer' ? 0.35 : 1.1),
-            reproductionThreshold: this.type === 'photosynthetic' ? 480 : (this.type === 'decomposer' ? 900 : 1400),
+            // 5x higher energy threshold for reproducing whole organisms
+            reproductionThreshold: this.type === 'photosynthetic' ? 480 * 5 : (this.type === 'decomposer' ? 900 * 5 : 1400 * 5),
             maxSpeed: this.type === 'decomposer' ? 25 : (this.type === 'heterotrophic' ? 80 + Math.random() * 20 : 65 + Math.random() * 15),
             nutrientEfficiency: this.type === 'photosynthetic' ? 1.1 : (this.type === 'decomposer' ? 1.4 : 0.75),
             mutationRate: 0.05,
             lifespan: this.type === 'photosynthetic' ? 340 : (this.type === 'decomposer' ? 300 : 300),
             maxCells: this.type === 'decomposer' ? 3 : (7 + Math.floor(Math.random() * 10)),
-            cellDivisionThreshold: this.type === 'photosynthetic' ? 140 : (this.type === 'decomposer' ? 300 : 140)
+            // 5x higher energy threshold for individual cell divisions
+            cellDivisionThreshold: this.type === 'photosynthetic' ? 140 * 5 : (this.type === 'decomposer' ? 300 * 5 : 140 * 5)
         };
         
         return baseGenome;
